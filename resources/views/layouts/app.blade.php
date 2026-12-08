@@ -6,15 +6,20 @@
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    >
+
     <title>@yield('title', 'Food Delivery')</title>
 
     @vite([
         'resources/scss/app.scss',
-        'resources/js/app.js'
+        'resources/js/app.js',
     ])
 </head>
 
-<body data-page="@yield('page', 'default')">
+<body data-page="@yield('page')">
 
     @yield('content')
 

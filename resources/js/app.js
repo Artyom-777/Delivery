@@ -16,6 +16,9 @@ const pages = {
     home: () => import('./pages/home.js'),
     login: () => import('./pages/login.js'),
     register: () => import('./pages/register.js'),
+    adminRestaurants: () => import('./pages/admin/restaurants.js'),
+    adminRestaurantFoods: () => import('./pages/admin/restaurant-foods.js'),
+    adminCategories: () => import('./pages/admin/categories.js'),
 };
 
 pages[page]?.();

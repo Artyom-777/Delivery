@@ -1,0 +1,23 @@
+/* ==============================
+   GLOBAL COMPONENTS
+============================== */
+
+import './components/header.js';
+import './components/sidebar.js';
+import './components/modal.js';
+
+/* ==============================
+   PAGE MODULES
+============================== */
+
+const page = document.body.dataset.page;
+
+const pages = {
+    home: () => import('./pages/home.js'),
+    login: () => import('./pages/login.js'),
+    register: () => import('./pages/register.js'),
+    adminRestaurants: () => import('./pages/admin/restaurants.js'),
+    adminRestaurantFoods: () => import('./pages/admin/restaurant-food.js'),
+};
+
+pages[page]?.();

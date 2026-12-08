@@ -1,0 +1,202 @@
+.restaurants-page {
+    padding: 30px;
+    color: #fff;
+
+    .restaurants-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+
+        h1 {
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        p {
+            color: #999;
+        }
+    }
+
+    .add-restaurant-btn,
+    .save-restaurant-btn {
+        background: #ffc107;
+        color: #171717;
+        border: none;
+        border-radius: 8px;
+        padding: 12px 20px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .restaurants-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 20px;
+    }
+
+    .restaurant-card {
+        display: flex;
+        flex-direction: column;
+        min-height: 380px;
+        background: #202020;
+        border-radius: 14px;
+        overflow: hidden;
+        text-decoration: none;
+        color: #fff;
+        transition: 0.3s ease;
+    
+        &:hover {
+            transform: translateY(-5px);
+        }
+    
+        .restaurant-card-image {
+            width: 100%;
+            height: 200px;
+    
+            img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }
+        }
+    
+        .restaurant-card-info {
+            padding: 20px;
+    
+            h3 {
+                font-size: 21px;
+                margin-bottom: 15px;
+            }
+    
+            p {
+                color: #aaa;
+                font-size: 14px;
+                margin-bottom: 10px;
+    
+                i {
+                    color: #ffc107;
+                    width: 20px;
+                }
+            }
+    
+            .restaurant-description {
+                line-height: 1.5;
+                margin-top: 12px;
+            }
+        }
+    }
+
+    .restaurant-modal {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: rgba(0, 0, 0, 0.75);
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+
+        &.active {
+            display: flex;
+        }
+    }
+
+    .restaurant-modal-content {
+        width: 100%;
+        max-width: 650px;
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #1b1b1b;
+        border: 1px solid #333;
+        border-radius: 14px;
+        padding: 25px;
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+
+            h2 {
+                font-size: 21px;
+            }
+
+            button {
+                background: transparent;
+                border: none;
+                color: #fff;
+                font-size: 22px;
+                cursor: pointer;
+            }
+        }
+    }
+
+    .restaurant-form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+
+        label {
+            color: #ddd;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            background: #252525;
+            color: #fff;
+            border: 1px solid #3a3a3a;
+            border-radius: 7px;
+            outline: none;
+
+            &:focus {
+                border-color: #ffc107;
+            }
+        }
+
+        textarea {
+            min-height: 90px;
+            resize: vertical;
+        }
+    }
+
+    .save-restaurant-btn {
+        width: 100%;
+        margin-top: 25px;
+    }
+}
+
+@media (max-width: 600px) {
+    .restaurants-page {
+        padding: 15px;
+
+        .restaurant-form-grid {
+            grid-template-columns: 1fr;
+
+            .full-width {
+                grid-column: auto;
+            }
+        }
+    }
+}
+#restaurantMap {
+    width: 100%;
+    height: 350px;
+    border-radius: 12px;
+    overflow: hidden;
+    z-index: 1;
+}

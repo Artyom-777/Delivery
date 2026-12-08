@@ -1,0 +1,107 @@
+@extends('admin.layouts.app')
+
+@section('title', 'Restaurants')
+
+@section('content')
+<div class="restaurants-page">
+
+    <div class="restaurants-header">
+        <div>
+            <h1>Restaurants</h1>
+            <p>Manage all restaurants</p>
+        </div>
+
+        <button type="button" id="openRestaurantForm" class="add-restaurant-btn">
+            <i class="fa-solid fa-plus"></i>
+            Add Restaurant
+        </button>
+    </div>
+
+    {{-- Restaurants list --}}
+    <div class="restaurants-grid">
+        @forelse($restaurants as $restaurant)
+            <div class="restaurant-card">
+                @if($restaurant->image)
+                    <img src="{{ asset('storage/' . $restaurant->image) }}"
+                         alt="{{ $restaurant->name }}">
+                @endif
+
+                <div class="restaurant-card-info">
+                    <h3>{{ $restaurant->name }}</h3>
+                    <p>{{ $restaurant->opening_time }} - {{ $restaurant->closing_time }}</p>
+                    <p>{{ $restaurant->address }}</p>
+                </div>
+            </div>
+        @empty
+            <p class="empty-restaurants">No restaurants added yet.</p>
+        @endforelse
+    </div>
+
+    {{-- Add Restaurant Modal --}}
+    <div class="restaurant-modal" id="restaurantModal">
+        <div class="restaurant-modal-content">
+
+            <div class="modal-header">
+                <h2>Add Restaurant</h2>
+                <button type="button" id="closeRestaurantForm">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form action="{{ route('admin.restaurants.store') }}"
+                  method="POST"
+                  enctype="multipart/form-data">
+                @csrf
+
+                <div class="restaurant-form-grid">
+
+                    <div class="form-group">
+                        <label>Restaurant Image</label>
+                        <input type="file" name="image" accept="image/*" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Restaurant Name</label>
+                        <input type="text" name="name"
+                               placeholder="Enter restaurant name" required>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label>Description</label>
+                        <textarea name="description"
+                                  placeholder="Enter description"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Phone</label>
+                        <input type="text" name="phone"
+                               placeholder="Enter phone number">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Address</label>
+                        <input type="text" name="address"
+                               placeholder="Enter address">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Opening Time</label>
+                        <input type="time" name="opening_time" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Closing Time</label>
+                        <input type="time" name="closing_time" required>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="save-restaurant-btn">
+                    Add Restaurant
+                </button>
+            </form>
+        </div>
+    </div>
+
+</div>
+@endsection

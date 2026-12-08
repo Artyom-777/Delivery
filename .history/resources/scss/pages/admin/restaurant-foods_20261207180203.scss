@@ -1,0 +1,71 @@
+.restaurant-foods-page {
+    padding: 30px;
+
+    .foods-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+
+        h1 {
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        p {
+            color: #999;
+        }
+
+        button {
+            background: #ffc107;
+            color: #171717;
+            border: 0;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+    }
+
+    .foods-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 20px;
+    }
+
+    .food-card {
+        background: #202020;
+        border-radius: 12px;
+        overflow: hidden;
+
+        img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+    }
+
+    .food-info {
+        padding: 16px;
+        color: #fff;
+
+        p {
+            color: #aaa;
+            margin-top: 8px;
+        }
+    }
+
+    .food-prices {
+        display: flex;
+        gap: 12px;
+        margin-top: 15px;
+
+        strong {
+            color: #ffc107;
+        }
+
+        del {
+            color: #888;
+        }
+    }
+}

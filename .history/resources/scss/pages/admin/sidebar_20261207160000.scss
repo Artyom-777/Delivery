@@ -1,0 +1,44 @@
+.admin-sidebar {
+    width: 260px;
+    min-height: 100vh;
+    background: #171717;
+    padding: 30px 20px;
+    color: #fff;
+
+    .sidebar-logo {
+        margin-bottom: 45px;
+        padding-left: 15px;
+
+        h2 {
+            font-size: 26px;
+            color: #ffc107;
+        }
+    }
+
+    .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+
+        a {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 14px 15px;
+            color: #aaa;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: 0.2s;
+
+            i {
+                width: 20px;
+            }
+
+            &:hover,
+            &.active {
+                background: #ffc107;
+                color: #171717;
+            }
+        }
+    }
+}

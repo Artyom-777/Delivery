@@ -27,5 +27,10 @@
 ============================== */
 
 @use './pages/home';
-@use './pages/login';
-@use './pages/register';
+@use './pages/auth';
+@use './pages/admin/sidebar' as admin-sidebar;
+@use './pages/admin/layout';
+@use './pages/admin/dashboard';
+@use './pages/admin/restaurants';
+@use './pages/admin/restaurant-foods';
+@use './pages/admin/categories';
