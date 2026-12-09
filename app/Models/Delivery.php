@@ -15,6 +15,8 @@ class Delivery extends Model
         'picked_up_at',
         'delivered_at',
         'delivery_notes',
+        'restaurant_arrived_at',
+        'customer_arrival_samples',
     ];
 
     protected function casts(): array
@@ -23,6 +25,8 @@ class Delivery extends Model
             'assigned_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'restaurant_arrived_at' => 'datetime',
+            'customer_arrival_samples' => 'integer',
         ];
     }
 

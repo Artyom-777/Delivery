@@ -10,6 +10,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RestaurantReviewController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CourierController;
+use App\Http\Controllers\StripePaymentController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\CheckoutController;
@@ -143,6 +144,9 @@ Route::middleware('auth')->group(function () {
             Route::get('/delivery-history', [CourierController::class, 'deliveryHistory'])
                 ->name('delivery-history');
 
+            Route::post('/location', [CourierController::class, 'updateLocation'])
+                ->name('location.update');
+
         });
 
     // Customer routes
@@ -164,6 +168,12 @@ Route::middleware('auth')->group(function () {
         
             Route::post('/orders', [OrderController::class, 'store'])
                 ->name('customer.orders.store');
+
+            Route::post('/orders/{order}/payment-intent',[StripePaymentController::class, 'createIntent'])
+                ->name('customer.orders.payment-intent');
+
+            Route::post('/checkout/delivery-fee',[CheckoutController::class, 'calculateDeliveryFee'])
+                ->name('customer.checkout.delivery-fee');
 
         });
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CourierProfile;
 use App\Models\Delivery;
 use Illuminate\Http\Request;
+use App\Models\CourierLocation;
 
 class CourierController extends Controller
 {
@@ -118,6 +119,30 @@ class CourierController extends Controller
             ->paginate(10);
 
         return view('courier.delivery-history', compact('deliveries'));
+    }
+
+    public function updateLocation(Request $request)
+    {
+        $validated = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $profile = CourierProfile::where('user_id', auth()->id())
+            ->where('approval_status', 'approved')
+            ->firstOrFail();
+
+        CourierLocation::create([
+            'courier_id' => auth()->id(),
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude'],
+            'recorded_at' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Location updated successfully.',
+        ]);
     }
         
 }

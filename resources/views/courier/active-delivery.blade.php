@@ -5,7 +5,12 @@
 @section('page', 'courierActiveDelivery')
 
 @section('content')
-<div class="courier-active-delivery">
+<div
+    class="courier-active-delivery"
+    data-location-url="{{ route('courier.location.update') }}"
+    data-csrf-token="{{ csrf_token() }}"
+    data-has-active-delivery="{{ $activeDelivery ? 'true' : 'false' }}"
+>
 
     <div class="page-header">
         <h1>Active Delivery</h1>

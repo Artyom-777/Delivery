@@ -24,7 +24,7 @@ class CourierLocation extends Model
     }
 
     public function courier(): BelongsTo
-    {
+    {   
         return $this->belongsTo(User::class, 'courier_id');
     }
 }

@@ -155,11 +155,20 @@ class OrderController extends Controller
             return $order;
         });
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'order_id' => $order->id,
+                'total' => $order->total,
+            ]);
+        }
+        
         return redirect()
             ->route('customer.checkout')
             ->with(
                 'success',
                 "Order #{$order->id} was created successfully. Delivery fee: {$deliveryFee} AMD."
             );
+            
     }
 }

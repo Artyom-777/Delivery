@@ -39,11 +39,9 @@ class User extends Authenticatable
         ];
     }
 
-    public function courierProfile()
+    public function courierProfile(): HasOne
     {
-        return $this->hasOne(
-            \App\Models\CourierProfile::class
-        );
+        return $this->hasOne(CourierProfile::class);
     }
 
     public function restaurantReviews()

@@ -2,6 +2,8 @@
 
 @section('title', 'Checkout')
 
+@section('page', 'checkout')
+
 @section('content')
 
 <div class="checkout-page">
@@ -10,185 +12,244 @@
 
     <div class="checkout-layout">
 
-        {{-- Order Summary --}}
-        <div class="checkout-summary">
-            <h2>Your Order</h2>
+        {{-- LEFT COLUMN --}}
+        <div class="checkout-main">
 
-            @foreach($cart->items as $item)
-                @if($item->food)
-                    @php
-                        $food = $item->food;
-                        $price = $food->discount_price ?? $food->price;
-                    @endphp
+            {{-- ORDER SUMMARY --}}
+            <div class="checkout-summary">
 
-                    <div class="checkout-item">
-                        <div>
-                            <h3>{{ $food->name }}</h3>
-                            <p>Quantity: {{ $item->quantity }}</p>
+                <h2>Your Order</h2>
+
+                @foreach($cart->items as $item)
+                    @if($item->food)
+                        @php
+                            $food = $item->food;
+                            $price = $food->discount_price ?? $food->price;
+                            $itemTotal = $price * $item->quantity;
+                        @endphp
+
+                        <div class="checkout-item cart-item"
+                             data-food-id="{{ $food->id }}">
+
+                            <div class="checkout-item-info">
+                                <h3>{{ $food->name }}</h3>
+
+                                <span class="item-total">
+                                    {{ number_format($itemTotal, 2) }} ֏
+                                </span>
+                            </div>
+
+                            <form
+                                action="{{ route('cart.update', $item->id) }}"
+                                method="POST"
+                                class="quantity-form"
+                            >
+                                @csrf
+                                @method('PUT')
+
+                                <button type="button"
+                                        class="quantity-minus">−</button>
+
+                                <input
+                                    type="number"
+                                    name="quantity"
+                                    value="{{ $item->quantity }}"
+                                    min="1"
+                                    max="99"
+                                    readonly
+                                >
+
+                                <button type="button"
+                                        class="quantity-plus">+</button>
+                            </form>
+
                         </div>
+                    @endif
+                @endforeach
 
-                        <span>
-                            {{ number_format($price * $item->quantity, 2) }} AMD
-                        </span>
-                    </div>
-                @endif
-            @endforeach
-        </div>
+                {{-- ORDER TOTALS --}}
+                <div class="checkout-totals">
 
-        {{-- Delivery Details --}}
-        <div class="checkout-delivery">
+                    <p>
+                        Items:
+                        <strong id="total-items">
+                            {{ $cart->items->sum('quantity') }}
+                        </strong>
+                    </p>
 
-            <h2>Delivery Address</h2>
+                    <p>
+                        Subtotal:
+                        <strong id="total-price">
+                            {{ number_format($cart->items->sum(fn($item) => $item->food ? ($item->food->discount_price ?? $item->food->price) * $item->quantity : 0), 2) }} ֏
+                        </strong>
+                    </p>
 
-            <form action="{{ route('customer.orders.store') }}"
-                  method="POST"
-                  id="checkout-form">
+                    <p>
+                        Delivery distance:
+                        <strong id="delivery-distance">—</strong>
+                    </p>
 
-                @csrf
+                    <p>
+                        Delivery fee:
+                        <strong id="delivery-fee">—</strong>
+                    </p>
 
-                <label for="phone">Phone number</label>
-                <input
-                    type="tel"
-                    name="phone"
-                    id="phone"
-                    value="{{ old('phone') }}"
-                    required
-                >
+                    <p>
+                        Total:
+                        <strong id="checkout-total">—</strong>
+                    </p>
 
-                <h3>Select delivery location</h3>
-
-                <div id="checkout-map"
-                     style="height: 350px; width: 100%; margin-bottom: 15px;">
                 </div>
 
-                <label for="full_address">Delivery address</label>
-                <input
-                    type="text"
-                    name="full_address"
-                    id="full_address"
-                    value="{{ old('full_address') }}"
-                    required
-                    readonly
-                    placeholder="Select a location on the map"
+            </div>
+
+            {{-- DELIVERY ADDRESS --}}
+            <div class="checkout-delivery">
+
+                <h2>Delivery Address</h2>
+
+                <form
+                    action="{{ route('customer.orders.store') }}"
+                    method="POST"
+                    id="checkout-form"
                 >
 
-                <label for="apartment">Apartment</label>
-                <input
-                    type="text"
-                    name="apartment"
-                    id="apartment"
-                    value="{{ old('apartment') }}"
-                >
+                    @csrf
 
-                <label for="entrance">Entrance</label>
-                <input
-                    type="text"
-                    name="entrance"
-                    id="entrance"
-                    value="{{ old('entrance') }}"
-                >
+                    <label for="phone">Phone number</label>
 
-                <label for="floor">Floor</label>
-                <input
-                    type="text"
-                    name="floor"
-                    id="floor"
-                    value="{{ old('floor') }}"
-                >
+                    <input
+                        type="tel"
+                        name="phone"
+                        id="phone"
+                        value="{{ old('phone') }}"
+                        required
+                    >
 
-                <label for="delivery_notes">Delivery notes</label>
-                <textarea
-                    name="delivery_notes"
-                    id="delivery_notes"
-                >{{ old('delivery_notes') }}</textarea>
+                    <h3>Select delivery location</h3>
 
-                <input type="hidden"
-                       name="latitude"
-                       id="latitude">
+                    <div id="checkout-map"></div>
 
-                <input type="hidden"
-                       name="longitude"
-                       id="longitude">
+                    <label for="full_address">Delivery address</label>
 
-                <button type="submit">
-                    Continue to payment
-                </button>
+                    <input
+                        type="text"
+                        name="full_address"
+                        id="full_address"
+                        value="{{ old('full_address') }}"
+                        required
+                        readonly
+                        placeholder="Select a location on the map"
+                    >
 
-            </form>
+                    <div class="checkout-address-grid">
+
+                        <div>
+                            <label for="apartment">Apartment</label>
+                            <input
+                                type="text"
+                                name="apartment"
+                                id="apartment"
+                                value="{{ old('apartment') }}"
+                            >
+                        </div>
+
+                        <div>
+                            <label for="entrance">Entrance</label>
+                            <input
+                                type="text"
+                                name="entrance"
+                                id="entrance"
+                                value="{{ old('entrance') }}"
+                            >
+                        </div>
+
+                        <div>
+                            <label for="floor">Floor</label>
+                            <input
+                                type="text"
+                                name="floor"
+                                id="floor"
+                                value="{{ old('floor') }}"
+                            >
+                        </div>
+
+                    </div>
+
+                    <label for="delivery_notes">Delivery notes</label>
+
+                    <textarea
+                        name="delivery_notes"
+                        id="delivery_notes"
+                    >{{ old('delivery_notes') }}</textarea>
+
+                    <input
+                        type="hidden"
+                        name="latitude"
+                        id="latitude"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="longitude"
+                        id="longitude"
+                    >
+
+                </form>
+
+            </div>
 
         </div>
+
+        {{-- RIGHT COLUMN --}}
+        <aside class="checkout-payment">
+
+            <h2>Payment</h2>
+
+            <p class="payment-description">
+                Complete your delivery details and review your order
+                before continuing to payment.
+            </p>
+
+            <div class="payment-method">
+                <div class="payment-method-icon">💳</div>
+
+                <div>
+                    <h3>Credit / Debit Card</h3>
+                    <p>Secure card payment with Stripe</p>
+                </div>
+            </div>
+
+            {{-- Stripe Payment Element will be mounted here --}}
+            <div
+                id="payment-element"
+                data-stripe-key="{{ config('services.stripe.key') }}"
+                data-payment-intent-url="{{ route('customer.orders.payment-intent', ['order' => '__ORDER_ID__']) }}"
+            ></div>
+
+            <div class="payment-total">
+                <span>Amount to pay</span>
+
+                <strong id="payment-total">—</strong>
+            </div>
+
+            <button
+                type="submit"
+                form="checkout-form"
+                class="checkout-submit"
+            >
+                Continue to payment
+            </button>
+
+            <p class="payment-security">
+                <span>🔒</span>
+                Secure payment processing
+            </p>
+
+        </aside>
 
     </div>
 
 </div>
-
-{{-- Leaflet --}}
-<link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-/>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-
-    const map = L.map('checkout-map').setView(
-        [40.1792, 44.4991],
-        13
-    );
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
-
-    let marker = null;
-
-    const addressInput = document.getElementById('full_address');
-    const latitudeInput = document.getElementById('latitude');
-    const longitudeInput = document.getElementById('longitude');
-
-    map.on('click', async function (event) {
-
-        const lat = event.latlng.lat;
-        const lng = event.latlng.lng;
-
-        if (marker) {
-            map.removeLayer(marker);
-        }
-
-        marker = L.marker([lat, lng]).addTo(map);
-
-        latitudeInput.value = lat;
-        longitudeInput.value = lng;
-
-        addressInput.value = 'Loading address...';
-
-        try {
-            const response = await fetch(
-                `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
-            );
-
-            if (!response.ok) {
-                throw new Error('Address lookup failed.');
-            }
-
-            const data = await response.json();
-
-            addressInput.value = data.display_name || '';
-
-            if (!data.display_name) {
-                addressInput.value = '';
-                alert('Address was not found. Please select another location.');
-            }
-
-        } catch (error) {
-            addressInput.value = '';
-            alert('Could not retrieve the address. Please try again.');
-        }
-    });
-
-});
-</script>
 
 @endsection

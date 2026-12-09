@@ -21,6 +21,9 @@ const pages = {
     adminCategories: () => import('./pages/admin/categories.js'),
     restaurantDetail: () => import('./pages/restaurant-detail.js'),
     cart: () => import('./pages/cart.js').then(module => module.default()),
+    checkout: () => import('./pages/checkout.js').then(module => module.default()),
+    courierActiveDelivery: () => import('./pages/courier/active-delivery.js')
+    .then(module => module.default()),
 };
 
 pages[page]?.();
