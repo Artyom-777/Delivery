@@ -34,3 +34,28 @@
 @use './pages/admin/restaurants';
 @use './pages/admin/restaurant-foods';
 @use './pages/admin/categories';
+@use './pages/restaurant-detail';
+@use './pages/cart';
+@use './pages/courier/dashboard' as courier-dashboard;
+@use './pages/courier/profile' as courier-profile;
+@use './courier-sidebar' as courier-sidebar;
+@use './pages/courier/active-delivery' as courier-active-delivery;
+@use './pages/courier/delivery-history' as courier-delivery-history;
+@use './components/notifications' as notifications;
+
+@keyframes notification-out {
+   from {
+       opacity: 1;
+       transform: translateX(0);
+   }
+
+   to {
+       opacity: 0;
+       transform: translateX(30px);
+   }
+}
+
+.notification-hide {
+   animation: notification-out 0.25s ease forwards;
+}
+

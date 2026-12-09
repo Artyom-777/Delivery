@@ -7,8 +7,23 @@ use App\Http\Controllers\Admin\RestaurantController;
 use App\Http\Controllers\Admin\FoodController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\RestaurantReviewController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CourierController;
+use App\Http\Controllers\StripeWebhookController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\CheckoutController;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+
+Route::get('/restaurants/{restaurant}', [RestaurantController::class, 'show'])
+    ->name('restaurants.show');
+
+Route::get('/restaurants/load-more', [HomeController::class, 'loadMoreRestaurants'])
+    ->name('restaurants.load-more');
+
+Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle'])
+    ->name('stripe.webhook');
 
 // Guest routes
 Route::middleware('guest')->group(function () {
@@ -32,6 +47,18 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/logout', [LoginController::class, 'destroy'])
         ->name('logout');
+
+    Route::post('/cart/add/{food}', [CartController::class, 'add'])
+        ->name('cart.add');
+
+    Route::get('/cart', [CartController::class, 'index'])
+        ->name('cart.index');
+
+    Route::put('/cart/update/{cartItem}', [CartController::class, 'update'])
+        ->name('cart.update');
+
+    Route::delete('/cart/remove/{cartItem}', [CartController::class, 'remove'])
+        ->name('cart.remove');
 
     // Admin routes
     Route::middleware('role:admin')
@@ -93,13 +120,28 @@ Route::middleware('auth')->group(function () {
     });
 
     // Courier routes
-    Route::middleware('role:courier')
-        ->prefix('courier')
-        ->group(function () {
+    Route::middleware(['auth', 'role:courier'])
+    ->prefix('courier')
+    ->name('courier.')
+    ->group(function () {
 
-            Route::get('/', function () {
-                return 'Courier Dashboard';
-            })->name('courier.dashboard');
+            Route::get('/dashboard', [CourierController::class, 'index'])
+                ->name('dashboard');
+
+            Route::post('/availability', [CourierController::class, 'toggleAvailability'])
+                ->name('availability');
+
+            Route::get('/profile', [CourierController::class, 'profile'])
+                ->name('profile');
+
+            Route::put('/profile', [CourierController::class, 'updateProfile'])
+                ->name('profile.update');
+
+            Route::get('/active-delivery', [CourierController::class, 'activeDelivery'])
+                ->name('active-delivery');
+
+            Route::get('/delivery-history', [CourierController::class, 'deliveryHistory'])
+                ->name('delivery-history');
 
         });
 
@@ -111,6 +153,17 @@ Route::middleware('auth')->group(function () {
             Route::get('/', function () {
                 return 'Customer Dashboard';
             })->name('customer.dashboard');
+
+            Route::post(
+                '/restaurants/{restaurant}/reviews',
+                [RestaurantReviewController::class, 'store']
+            )->name('customer.restaurants.reviews.store');
+
+            Route::get('/checkout', [CheckoutController::class, 'index'])
+                ->name('customer.checkout');
+        
+            Route::post('/orders', [OrderController::class, 'store'])
+                ->name('customer.orders.store');
 
         });
 });

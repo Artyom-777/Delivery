@@ -1,0 +1,108 @@
+.courier-delivery-history {
+    min-height: 100vh;
+    padding: 35px;
+    background: #181818;
+    color: #fff;
+
+    .page-header {
+        margin-bottom: 30px;
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        p {
+            margin: 0;
+            color: #999;
+        }
+    }
+
+    .history-list {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        max-width: 800px;
+    }
+
+    .history-card {
+        padding: 22px;
+        background: #242424;
+        border: 1px solid #383838;
+        border-radius: 12px;
+
+        .history-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 18px;
+
+            h3 {
+                margin: 0;
+                color: #f5c518;
+            }
+
+            .delivery-status {
+                padding: 6px 12px;
+                border-radius: 20px;
+                background: #173d27;
+                color: #63d98b;
+                font-size: 12px;
+            }
+        }
+
+        .history-card-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px 35px;
+
+            p {
+                margin: 0;
+                color: #aaa;
+
+                strong {
+                    color: #fff;
+                }
+            }
+        }
+    }
+
+    .empty-history {
+        max-width: 800px;
+        padding: 55px 25px;
+        background: #242424;
+        border: 1px solid #383838;
+        border-radius: 12px;
+        text-align: center;
+
+        i {
+            margin-bottom: 20px;
+            color: #f5c518;
+            font-size: 45px;
+        }
+
+        h2 {
+            margin: 0 0 10px;
+        }
+
+        p {
+            margin: 0;
+            color: #999;
+        }
+    }
+
+    .history-pagination {
+        margin-top: 25px;
+    }
+}
+
+@media (max-width: 768px) {
+    .courier-delivery-history {
+        padding: 20px;
+
+        .history-card-header {
+            flex-wrap: wrap;
+        }
+    }
+}

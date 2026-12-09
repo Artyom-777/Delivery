@@ -14,6 +14,8 @@
 </head>
 <body data-page="@yield('page')">
 
+    @include('partials.notifications')
+
     <div class="admin-layout">
         @include('admin.partials.sidebar')
 

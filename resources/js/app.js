@@ -19,6 +19,32 @@ const pages = {
     adminRestaurants: () => import('./pages/admin/restaurants.js'),
     adminRestaurantFoods: () => import('./pages/admin/restaurant-foods.js'),
     adminCategories: () => import('./pages/admin/categories.js'),
+    restaurantDetail: () => import('./pages/restaurant-detail.js'),
+    cart: () => import('./pages/cart.js').then(module => module.default()),
 };
 
 pages[page]?.();
+
+/* ==============================
+   NOTIFICATIONS
+============================== */
+
+document.querySelectorAll('.notification').forEach(notification => {
+   const closeButton = notification.querySelector('.notification-close');
+
+   let timeout;
+
+   const closeNotification = () => {
+       clearTimeout(timeout);
+
+       notification.classList.add('notification-hide');
+
+       notification.addEventListener('animationend', () => {
+           notification.remove();
+       }, { once: true });
+   };
+
+   closeButton?.addEventListener('click', closeNotification);
+
+   timeout = setTimeout(closeNotification, 4000);
+});

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRestaurantRequest;
 use App\Models\Restaurant;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Order;
 
 class RestaurantController extends Controller
 {
@@ -49,5 +50,46 @@ class RestaurantController extends Controller
         return redirect()
             ->route('admin.restaurants.index')
             ->with('success', 'Restaurant deleted successfully!');
+    }
+
+    public function show(Restaurant $restaurant)
+    {
+        $restaurant->load([
+            'foods' => function ($query) {
+                $query->where('is_available', true)
+                    ->with('category');
+            },
+            'reviews.user',
+        ]);
+
+        $categories = $restaurant->foods
+            ->pluck('category')
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        $userReview = auth()->check()
+            ? $restaurant->reviews()
+                ->where('user_id', auth()->id())
+                ->first()
+            : null;
+
+        $canReview = auth()->check()
+            && auth()->user()->role === 'customer'
+            && Order::where('user_id', auth()->id())
+                ->whereHas('items.food', function ($query) use ($restaurant) {
+                    $query->where('restaurant_id', $restaurant->id);
+                })
+                ->whereHas('delivery', function ($query) {
+                    $query->where('status', 'delivered');
+                })
+                ->exists();
+
+        return view('restaurants.show', compact(
+            'restaurant',
+            'categories',
+            'userReview',
+            'canReview'
+        ));
     }
 }

@@ -21,7 +21,34 @@
 
 <body data-page="@yield('page')">
 
-    @yield('content')
+    @include('partials.notifications')
+
+    @if(auth()->check() && auth()->user()->role === 'courier')
+
+        <div class="courier-layout">
+            @include('courier.partials.sidebar')
+
+            <main class="courier-main">
+                @yield('content')
+            </main>
+        </div>
+
+    @elseif(auth()->check() && auth()->user()->role === 'admin')
+
+        <div class="admin-layout">
+            @include('admin.partials.sidebar')
+
+            <main class="admin-main">
+                @yield('content')
+            </main>
+        </div>
+
+    @else
+
+        @yield('content')
+
+    @endif
 
 </body>
+
 </html>

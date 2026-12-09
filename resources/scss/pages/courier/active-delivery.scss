@@ -1,0 +1,79 @@
+.courier-active-delivery {
+    min-height: 100vh;
+    padding: 35px;
+    background: #181818;
+    color: #fff;
+
+    .page-header {
+        margin-bottom: 30px;
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        p {
+            margin: 0;
+            color: #999;
+        }
+    }
+
+    .delivery-card {
+        max-width: 650px;
+        padding: 25px;
+        background: #242424;
+        border: 1px solid #383838;
+        border-radius: 12px;
+
+        h2 {
+            margin: 0 0 22px;
+            color: #f5c518;
+        }
+
+        .delivery-info {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+
+            p {
+                margin: 0;
+                color: #bbb;
+
+                strong {
+                    color: #fff;
+                    margin-right: 8px;
+                }
+            }
+        }
+    }
+
+    .empty-delivery {
+        max-width: 650px;
+        padding: 55px 25px;
+        background: #242424;
+        border: 1px solid #383838;
+        border-radius: 12px;
+        text-align: center;
+
+        i {
+            font-size: 45px;
+            color: #f5c518;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            margin: 0 0 10px;
+        }
+
+        p {
+            margin: 0;
+            color: #999;
+        }
+    }
+}
+
+@media (max-width: 768px) {
+    .courier-active-delivery {
+        padding: 20px;
+    }
+}

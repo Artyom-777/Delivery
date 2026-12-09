@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -42,5 +44,25 @@ class User extends Authenticatable
         return $this->hasOne(
             \App\Models\CourierProfile::class
         );
+    }
+
+    public function restaurantReviews()
+    {
+        return $this->hasMany(RestaurantReview::class);
+    }
+
+    public function deliveriesAsCourier(): HasMany
+    {
+        return $this->hasMany(Delivery::class, 'courier_id');
+    }
+
+    public function courierLocations(): HasMany
+    {
+        return $this->hasMany(CourierLocation::class, 'courier_id');
+    }
+
+    public function cart(): HasOne
+    {
+        return $this->hasOne(Cart::class);
     }
 }

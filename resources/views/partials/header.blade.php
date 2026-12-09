@@ -13,6 +13,15 @@
         >
     </div>
 
+    @auth
+        @if(auth()->user()->role === 'customer')
+            <a href="{{ route('cart.index') }}" class="header-cart-btn"
+            title="My Cart">
+                <i class="fa-solid fa-cart-shopping"></i>
+            </a>
+        @endif
+    @endauth
+
     <div class="header-actions">
 
         <button class="address-btn" type="button">
