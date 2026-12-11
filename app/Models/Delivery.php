@@ -39,4 +39,9 @@ class Delivery extends Model
     {
         return $this->belongsTo(User::class, 'courier_id');
     }
+
+    public function offers()
+    {
+        return $this->hasMany(CourierDeliveryOffer::class);
+    }
 }

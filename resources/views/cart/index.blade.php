@@ -140,10 +140,10 @@
                             <strong id="total-price">{{ number_format($totalPrice, 2) }} ֏</strong>
                         </div>
 
-                        <button type="button" class="checkout-btn" disabled>
+                        <a href="{{ route('customer.checkout') }}" class="checkout-btn">
                             Proceed to Checkout
                             <i class="fa-solid fa-arrow-right"></i>
-                        </button>
+                        </a>
                     </div>
 
         </div>

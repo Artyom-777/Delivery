@@ -14,6 +14,8 @@ use App\Http\Controllers\StripePaymentController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\CheckoutController;
+use App\Models\Delivery;
+use App\Http\Controllers\Customer\OrderTrackingController;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -147,6 +149,15 @@ Route::middleware('auth')->group(function () {
             Route::post('/location', [CourierController::class, 'updateLocation'])
                 ->name('location.update');
 
+            Route::post('/offers/{offerId}/accept',[CourierController::class, 'acceptOffer'])
+                ->name('offers.accept');
+                
+            Route::post('/offers/{offerId}/reject',[CourierController::class, 'rejectOffer'])
+                ->name('offers.reject');
+
+            Route::get('/offers/check',[CourierController::class, 'checkPendingOffer'])
+                ->name('offers.check');
+
         });
 
     // Customer routes
@@ -174,6 +185,15 @@ Route::middleware('auth')->group(function () {
 
             Route::post('/checkout/delivery-fee',[CheckoutController::class, 'calculateDeliveryFee'])
                 ->name('customer.checkout.delivery-fee');
+
+            Route::get('/orders/{order}/tracking', [\App\Http\Controllers\Customer\OrderTrackingController::class,'show'])
+                ->name('orders.tracking');
+
+            Route::get('/orders/{order}/tracking/location', [\App\Http\Controllers\Customer\OrderTrackingController::class,'location'])
+                ->name('orders.tracking.location');
+
+            Route::post('/orders/{order}/confirm-received',[OrderTrackingController::class, 'confirmReceived'])
+                ->name('orders.confirm-received');
 
         });
 });

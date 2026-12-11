@@ -157,3 +157,89 @@
         }
     }
 }
+
+
+.delivery-offer-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    width: 100%;
+    padding: 24px;
+    margin: 24px 0;
+
+    background: #252525;
+    color: #ffffff;
+
+    border: 1px solid #444;
+    border-radius: 14px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+
+    h3 {
+        margin: 0 0 6px;
+        color: #ffffff;
+        font-size: 21px;
+        font-weight: 700;
+    }
+
+    p {
+        margin: 0;
+        color: #cccccc;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    #offer-countdown {
+        color: #facc15;
+        font-size: 28px;
+        font-weight: 700;
+    }
+
+    #offer-message {
+        min-height: 18px;
+        color: #facc15;
+        font-weight: 600;
+    }
+
+    .offer-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 6px;
+    }
+
+    button {
+        width: auto;
+        min-width: 105px;
+        padding: 9px 20px;
+
+        border: none;
+        border-radius: 7px;
+
+        font-size: 13px;
+        font-weight: 600;
+
+        cursor: pointer;
+        transition: all 0.2s ease;
+
+        &:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+
+    #accept-offer {
+        background: #16a34a;
+        color: #ffffff;
+    }
+
+    #reject-offer {
+        background: #dc2626;
+        color: #ffffff;
+    }
+}

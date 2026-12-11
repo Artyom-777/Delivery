@@ -95,9 +95,12 @@ export default function () {
     
                 checkoutButton.type = 'button';
                 checkoutButton.textContent = 'Pay now';
+                checkoutButton.disabled = false;
 
                 checkoutButton.addEventListener('click', async () => {
+                
                     if (!stripe || !elements) {
+                        console.log('Stripe or Elements is missing');
                         return;
                     }
                 
@@ -124,7 +127,8 @@ export default function () {
                 
                     if (paymentIntent?.status === 'succeeded') {
                         checkoutButton.textContent = 'Payment successful!';
-                        alert('Payment successful!');
+                    
+                        window.location.href = `/customer/orders/${orderId}/tracking`;
                     }
                 });
     

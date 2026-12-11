@@ -1,0 +1,14 @@
+[90m= [39m[34;4mApp\Models\Delivery[39;24m {#8201
+    [34mid[39m: [35m3[39m,
+    [34morder_id[39m: [35m23[39m,
+    [34mcourier_id[39m: [35m3[39m,
+    [34mstatus[39m: [32m"[39m[32massigned[39m[32m"[39m,
+    [34massigned_at[39m: [32m"[39m[32m2026-12-10 08:21:21[39m[32m"[39m,
+    [34mrestaurant_arrived_at[39m: [36mnull[39m,
+    [34mpicked_up_at[39m: [36mnull[39m,
+    [34mcustomer_arrival_samples[39m: [35m0[39m,
+    [34mdelivered_at[39m: [36mnull[39m,
+    [34mdelivery_notes[39m: [36mnull[39m,
+    [34mcreated_at[39m: [32m"[39m[32m2026-12-10 08:21:21[39m[32m"[39m,
+    [34mupdated_at[39m: [32m"[39m[32m2026-12-10 08:21:21[39m[32m"[39m,
+  }

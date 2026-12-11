@@ -16,7 +16,7 @@
     @vite([
         'resources/scss/app.scss',
         'resources/js/app.js',
-    ])
+    ])  
 </head>
 
 <body data-page="@yield('page')">
@@ -24,6 +24,13 @@
     @include('partials.notifications')
 
     @if(auth()->check() && auth()->user()->role === 'courier')
+
+        <div
+            class="courier-location-tracker"
+            data-is-online="{{ auth()->user()->courierProfile?->is_available ? 'true' : 'false' }}"
+            data-location-url="{{ route('courier.location.update') }}"
+            data-csrf-token="{{ csrf_token() }}"
+        ></div>
 
         <div class="courier-layout">
             @include('courier.partials.sidebar')

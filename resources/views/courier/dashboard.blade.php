@@ -40,6 +40,47 @@
         </form>
     </div>
 
+    {{-- Pending Delivery Offer --}}
+    @if($pendingOffer)
+        <div class="delivery-offer-card"
+            id="delivery-offer"
+            data-expires-at="{{ $pendingOffer->expires_at->timestamp }}"
+            data-accept-url="{{ route('courier.offers.accept', $pendingOffer->id) }}"
+            data-reject-url="{{ route('courier.offers.reject', $pendingOffer->id) }}">
+
+            <h3>New Delivery Offer!</h3>
+
+            <div class="offer-info">
+                <p>
+                    <strong>Delivery ID:</strong>
+                    #{{ $pendingOffer->delivery_id }}
+                </p>
+
+                <p>
+                    <strong>Restaurant:</strong>
+                    {{ $pendingOffer->delivery->order->items->first()?->food?->restaurant?->name ?? 'N/A' }}
+                </p>
+            </div>
+
+            <div class="offer-timer">
+                <span id="offer-countdown">30</span>
+                <small>seconds remaining</small>
+            </div>
+
+            <div class="offer-actions">
+                <button type="button" id="accept-offer">
+                    Accept
+                </button>
+
+                <button type="button" id="reject-offer">
+                    Cancel
+                </button>
+            </div>
+
+            <p id="offer-message"></p>
+        </div>
+    @endif
+
     {{-- Statistics --}}
     <div class="courier-stats">
 
