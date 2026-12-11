@@ -1,3 +1,6 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
 const ratingInput = document.querySelector('#rating-input');
 const selectedRating = document.querySelector('#selected-rating');
 const ratingForm = document.querySelector('#restaurant-rating-form');
@@ -89,3 +92,44 @@ categoryButtons.forEach((button) => {
         });
     });
 });
+
+// Restaurant location map
+const mapElement = document.getElementById('restaurant-map');
+
+if (mapElement) {
+    const latitude = Number(mapElement.dataset.latitude);
+    const longitude = Number(mapElement.dataset.longitude);
+    const restaurantName = mapElement.dataset.name;
+
+    if (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180
+    ) {
+        const map = L.map('restaurant-map').setView(
+            [latitude, longitude],
+            16
+        );
+
+        // OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Restaurant marker
+        L.circleMarker([latitude, longitude], {
+            radius: 9,
+            color: '#ffffff',
+            weight: 3,
+            fillColor: '#ffbd35',
+            fillOpacity: 1
+        })
+            .addTo(map)
+            .bindPopup(`<strong>${restaurantName}</strong>`)
+            .openPopup();
+    }
+}

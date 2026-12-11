@@ -128,7 +128,12 @@
 
                     <h3>Select delivery location</h3>
 
-                    <div id="checkout-map"></div>
+                    <div
+                        id="checkout-map"
+                        data-restaurant-latitude="{{ $cart->items->first()?->food?->restaurant?->latitude ?? '' }}"
+                        data-restaurant-longitude="{{ $cart->items->first()?->food?->restaurant?->longitude ?? '' }}"
+                        data-restaurant-name="{{ $cart->items->first()?->food?->restaurant?->name ?? 'Restaurant' }}"
+                    ></div>
 
                     <label for="full_address">Delivery address</label>
 

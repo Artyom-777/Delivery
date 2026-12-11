@@ -70,6 +70,20 @@
     <section class="restaurant-review">
         <h2>{{ $userReview ? 'Update your rating' : 'Rate this restaurant' }}</h2>
 
+        {{-- Restaurant location map --}}
+        @if($restaurant->latitude && $restaurant->longitude)
+            <section class="restaurant-location">
+                <h2>Restaurant location</h2>
+
+                <div
+                    id="restaurant-map"
+                    data-latitude="{{ $restaurant->latitude }}"
+                    data-longitude="{{ $restaurant->longitude }}"
+                    data-name="{{ $restaurant->name }}"
+                ></div>
+            </section>
+        @endif
+
         <form
             action="{{ route('customer.restaurants.reviews.store', $restaurant->id) }}"
             method="POST"
@@ -181,6 +195,23 @@
                         @else
                             <strong>{{ number_format($food->price, 2) }} AMD</strong>
                         @endif
+
+                        @auth
+                            @if(auth()->user()->role === 'customer')
+                                <form
+                                    action="{{ route('cart.add', $food->id) }}"
+                                    method="POST"
+                                    class="food-add-to-cart-form"
+                                >
+                                    @csrf
+
+                                    <button type="submit" class="food-add-to-cart-btn">
+                                        <i class="fa-solid fa-cart-plus"></i>
+                                        <span>Add to Cart</span>
+                                    </button>
+                                </form>
+                            @endif
+                        @endauth
                     </div>
                 </article>
             @empty

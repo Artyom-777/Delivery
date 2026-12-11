@@ -201,6 +201,11 @@ public function confirmReceived(
             'delivered_at' => now(),
         ]);
 
+        \App\Models\Cart::where('user_id', $order->user_id)
+            ->first()
+            ?->items()
+            ->delete();
+
         // Remove all known cache entries belonging to this delivery.
         Cache::forget("delivery:{$delivery->id}:route");
         Cache::forget("delivery:{$delivery->id}:simulation");

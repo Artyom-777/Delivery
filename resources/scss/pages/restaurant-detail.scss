@@ -234,6 +234,9 @@
     }
 
     .food-info {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
         padding: 16px;
 
         h3 {
@@ -333,5 +336,99 @@
 
     &[hidden] {
         display: none;
+    }
+}
+.restaurant-detail {
+    .food-card {
+        .food-add-to-cart-form {
+            margin-top: auto;
+            padding-top: 16px;
+        }
+
+        .food-add-to-cart-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+
+            width: 100%;
+            padding: 12px 16px;
+
+            border: none;
+            border-radius: 10px;
+
+            background: #ffbd35;
+            color: #171717;
+
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+
+            transition: background 0.2s ease, transform 0.2s ease;
+
+            &:hover {
+                background: #ffca58;
+                transform: translateY(-2px);
+            }
+
+            &:active {
+                transform: translateY(0);
+            }
+
+            span {
+                color: #171717;
+            }
+        }
+    }
+}
+.restaurant-detail {
+    .food-card {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+
+        .food-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .food-add-to-cart-form {
+            margin-top: auto;
+            padding-top: 16px;
+        }
+
+        .food-add-to-cart-btn {
+            width: 100%;
+        }
+
+        > strong,
+        > del {
+            margin-top: auto;
+        }
+    }
+
+    .food-grid {
+        align-items: stretch;
+    }
+}
+.restaurant-review {
+    .restaurant-location {
+        margin: 20px 0 25px;
+
+        h3 {
+            color: #fff;
+            font-size: 15px;
+            margin-bottom: 12px;
+        }
+
+        #restaurant-map {
+            width: 100%;
+            height: 200px !important;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #303846;
+            z-index: 1;
+        }
     }
 }

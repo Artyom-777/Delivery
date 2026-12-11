@@ -61,6 +61,23 @@ export default function () {
     const deliveryStatusElement = document.getElementById('delivery-status');
     const courierMessageElement = document.getElementById('courier-message');
 
+    const remainingTimeElement =
+    document.getElementById('remaining-time');
+
+    const remainingDistanceElement =
+        document.getElementById('remaining-distance');
+
+    const progressPercentageElement =
+        document.getElementById('progress-percentage');
+
+    const progressFillElement =
+        document.getElementById('delivery-progress-fill');
+
+    const deliveryStatusDescription =
+        document.getElementById('delivery-status-description');
+
+    const timelineSteps = document.querySelectorAll('.timeline-step');
+
     const confirmButton = document.getElementById('confirm-order-btn');
     const completedMessage = document.getElementById('order-completed-message');
 
@@ -74,14 +91,15 @@ export default function () {
     // Restaurant marker.
     if (hasRestaurantLocation) {
         const restaurantIcon = L.divIcon({
+            className: 'restaurant-marker',
             html: `
-                <div class="restaurant-map-icon">
-                    🍽️
+                <div class="restaurant-marker-pin">
+                    <i class="fa-solid fa-utensils"></i>
                 </div>
             `,
-            className: '',
-            iconSize: [45, 45],
-            iconAnchor: [22, 22],
+            iconSize: [44, 44],
+            iconAnchor: [22, 42],
+            popupAnchor: [0, -42]
         });
 
         L.marker([restaurantLat, restaurantLng], {
@@ -95,6 +113,100 @@ export default function () {
         return status
             .replaceAll('_', ' ')
             .replace(/\b\w/g, letter => letter.toUpperCase());
+    }
+
+    function updateTimeline(stage, progress) {
+        const stages = [
+            'assigned',
+            'to_restaurant',
+            'waiting_at_restaurant',
+            'to_customer',
+            'arrived',
+        ];
+    
+        let currentIndex = stages.indexOf(stage);
+    
+        if (currentIndex === -1) {
+            currentIndex = 0;
+        }
+    
+        timelineSteps.forEach((step, index) => {
+            step.classList.remove('active', 'completed');
+    
+            if (index < currentIndex) {
+                step.classList.add('completed');
+            } else if (index === currentIndex) {
+                step.classList.add('active');
+            }
+        });
+    
+        const percentage = Math.max(
+            0,
+            Math.min(100, Number(progress) || 0)
+        );
+    
+        if (progressPercentageElement) {
+            progressPercentageElement.textContent =
+                `${Math.round(percentage)}%`;
+        }
+    
+        if (progressFillElement) {
+            progressFillElement.style.width = `${percentage}%`;
+        }
+    }
+
+    function updateDeliveryStats(route, progress, stage) {
+        if (!route) return;
+    
+        const percentage = Math.max(
+            0,
+            Math.min(100, Number(progress) || 0)
+        );
+    
+        const remainingRatio = 1 - percentage / 100;
+    
+        const totalDistance = Number(route.distance_km);
+        const totalDuration = Number(route.duration_minutes);
+    
+        if (remainingDistanceElement && Number.isFinite(totalDistance)) {
+            const remainingDistance = Math.max(
+                0,
+                totalDistance * remainingRatio
+            );
+    
+            remainingDistanceElement.textContent =
+                `${remainingDistance.toFixed(2)} km`;
+        }
+    
+        if (remainingTimeElement && Number.isFinite(totalDuration)) {
+            let remainingMinutes = totalDuration * remainingRatio;
+    
+            if (stage === 'waiting_at_restaurant') {
+                remainingMinutes += 5 / 60;
+            }
+    
+            if (stage === 'arrived') {
+                remainingMinutes = 0;
+            }
+    
+            remainingTimeElement.textContent =
+                remainingMinutes < 1
+                    ? `${Math.ceil(remainingMinutes * 60)} sec`
+                    : `${Math.ceil(remainingMinutes)} min`;
+        }
+    
+        if (deliveryStatusDescription) {
+            const descriptions = {
+                to_restaurant: 'Courier is heading to the restaurant.',
+                waiting_at_restaurant: 'Courier is picking up your order.',
+                to_customer: 'Courier is delivering your order.',
+                arrived: 'Courier has arrived at your location.',
+                real_gps: 'Live courier location.',
+            };
+    
+            deliveryStatusDescription.textContent =
+                descriptions[stage] || 'Waiting for delivery updates.';
+        }
     }
 
     // Draw OSRM road route.
@@ -135,11 +247,17 @@ export default function () {
     }
 
     // Smoothly move courier marker.
-    function animateCourier(position) {
+    function animateCourier(position, stage) {
         const target = L.latLng(
             position.latitude,
             position.longitude
         );
+
+        if (traveledLine) {
+            traveledLine.setStyle({
+                color: stage === 'to_restaurant' ? '#3b82f6' : '#16a34a',
+            });
+        }
 
         const courierIcon = L.divIcon({
             html: `
@@ -164,7 +282,7 @@ export default function () {
             ];
 
             traveledLine = L.polyline(traveledCoordinates, {
-                color: '#16a34a',
+                color: stage === 'to_restaurant' ? '#3b82f6' : '#16a34a',
                 weight: 5,
                 opacity: 0.9,
             }).addTo(map);
@@ -297,6 +415,12 @@ export default function () {
                 deliveryStatusElement.textContent = 'Delivered';
             }
 
+            const dashboardUrl = confirmButton.dataset.dashboardUrl;
+
+            if (dashboardUrl) {
+                window.location.href = dashboardUrl;
+            }
+
         } catch (error) {
             console.error('Order confirmation error:', error);
 
@@ -399,11 +523,20 @@ export default function () {
             }
 
             animateCourier({
-                latitude,
-                longitude,
-            });
+                latitude: data.courier.latitude,
+                longitude: data.courier.longitude,
+            }, data.courier.stage);
 
             const stage = data.courier.stage;
+            const progress = Number(data.courier.progress) || 0;
+
+            updateTimeline(stage, progress);
+
+            updateDeliveryStats(
+                data.route,
+                progress,
+                stage
+            );
 
             // Show confirmation only after courier arrives.
             if (confirmButton) {

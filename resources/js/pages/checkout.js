@@ -261,16 +261,54 @@ export default function () {
     if (!mapElement) {
         return;
     }
-
-    // Initialize map
+    
+    // Restaurant coordinates
+    const restaurantLat = Number(mapElement.dataset.restaurantLatitude);
+    const restaurantLng = Number(mapElement.dataset.restaurantLongitude);
+    const restaurantName = mapElement.dataset.restaurantName;
+    
+    const hasRestaurantCoordinates =
+        mapElement.dataset.restaurantLatitude !== '' &&
+        mapElement.dataset.restaurantLongitude !== '' &&
+        Number.isFinite(restaurantLat) &&
+        Number.isFinite(restaurantLng) &&
+        restaurantLat >= -90 &&
+        restaurantLat <= 90 &&
+        restaurantLng >= -180 &&
+        restaurantLng <= 180;
+    
+    // Initialize map centered on restaurant
     const map = L.map('checkout-map').setView(
-        [40.1792, 44.4991],
-        13
+        hasRestaurantCoordinates
+            ? [restaurantLat, restaurantLng]
+            : [40.1792, 44.4991],
+        16
     );
-
+    
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
+    
+    // Restaurant marker
+    if (hasRestaurantCoordinates) {
+        const restaurantIcon = L.divIcon({
+            className: 'restaurant-marker',
+            html: `
+                <div class="restaurant-marker-pin">
+                    <i class="fa-solid fa-utensils"></i>
+                </div>
+            `,
+            iconSize: [44, 44],
+            iconAnchor: [22, 42],
+            popupAnchor: [0, -42]
+        });
+    
+        L.marker([restaurantLat, restaurantLng], {
+            icon: restaurantIcon
+        })
+            .addTo(map)
+            .bindPopup(`<strong>${restaurantName}</strong>`);
+    }
 
     let marker = null;
 

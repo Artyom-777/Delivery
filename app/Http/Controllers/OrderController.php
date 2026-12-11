@@ -10,23 +10,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use App\Services\CheckoutService;
+use App\Http\Requests\Customer\StoreAddressRequest;
 
 class OrderController extends Controller
 {
     public function store(
-        Request $request,
-        DeliveryDistanceService $distanceService
+        StoreAddressRequest $request,
+        DeliveryDistanceService $distanceService,
+        CheckoutService $checkoutService
     ) {
-        $validated = $request->validate([
-            'phone' => ['required', 'string', 'max:30'],
-            'full_address' => ['required', 'string', 'max:1000'],
-            'apartment' => ['nullable', 'string', 'max:50'],
-            'entrance' => ['nullable', 'string', 'max:50'],
-            'floor' => ['nullable', 'string', 'max:50'],
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'delivery_notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
 
         $cart = Cart::with('items.food.restaurant')
             ->where('user_id', auth()->id())
@@ -112,30 +106,14 @@ class OrderController extends Controller
             $validated,
             $items,
             $subtotal,
-            $deliveryFee
+            $deliveryFee,
+            $checkoutService
         ) {
-            $address = Address::create([
-                'user_id' => auth()->id(),
-                'title' => 'Checkout address',
-                'full_address' => $validated['full_address'],
-                'apartment' => $validated['apartment'] ?? null,
-                'entrance' => $validated['entrance'] ?? null,
-                'floor' => $validated['floor'] ?? null,
-                'phone' => $validated['phone'],
-                'latitude' => $validated['latitude'],
-                'longitude' => $validated['longitude'],
-                'is_default' => false,
-            ]);
-
-            $order = Order::create([
-                'user_id' => auth()->id(),
-                'address_id' => $address->id,
-                'subtotal' => $subtotal,
-                'delivery_fee' => $deliveryFee,
-                'total' => $subtotal + $deliveryFee,
-                'status' => 'pending',
-                'delivery_notes' => $validated['delivery_notes'] ?? null,
-            ]);
+            $order = $checkoutService->createAddressAndOrder(
+                $validated,
+                $subtotal,
+                $deliveryFee
+            );
 
             foreach ($items as $item) {
                 $food = $item->food;
