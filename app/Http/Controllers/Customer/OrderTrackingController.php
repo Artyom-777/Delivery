@@ -136,87 +136,97 @@ class OrderTrackingController extends Controller
     }
 
 
-public function confirmReceived(
-    Order $order,
-    CourierMovementSimulator $simulator
-) {
-    // Only the owner can confirm the order.
-    abort_unless($order->user_id === auth()->id(), 404);
 
-    return DB::transaction(function () use ($order, $simulator) {
-
-        $lockedOrder = Order::whereKey($order->id)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        $delivery = $lockedOrder->delivery()
-            ->lockForUpdate()
-            ->first();
-
-        if (
-            !$delivery ||
-            !$delivery->courier_id ||
-            $delivery->delivered_at !== null
-        ) {
-            throw ValidationException::withMessages([
-                'order' => 'This order cannot be completed.',
+    public function confirmReceived(
+        Order $order,
+        CourierMovementSimulator $simulator
+    ) {
+        // Only the owner can confirm the order.
+        abort_unless($order->user_id === auth()->id(), 404);
+    
+        return DB::transaction(function () use ($order, $simulator) {
+    
+            $lockedOrder = Order::whereKey($order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+    
+            $delivery = $lockedOrder->delivery()
+                ->lockForUpdate()
+                ->first();
+    
+            if (
+                !$delivery ||
+                !$delivery->courier_id ||
+                $delivery->delivered_at !== null ||
+                $delivery->status !== 'arrived_at_customer'
+            ) {
+                throw ValidationException::withMessages([
+                    'order' => 'This order cannot be completed.',
+                ]);
+            }
+    
+            // Verify that the simulation has reached the customer.
+            $position = $simulator->getCurrentPosition($delivery->id);
+    
+            if (
+                !$position ||
+                ($position['stage'] ?? null) !== 'arrived_customer' ||
+                empty($position['arrived'])
+            ) {
+                throw ValidationException::withMessages([
+                    'order' => 'The courier has not reached the customer yet.',
+                ]);
+            }
+    
+            // Complete delivery.
+            $delivery->update([
+                'status' => 'delivered',
+                'delivered_at' => now(),
             ]);
-        }
+    
+            // Clear cart items, but keep the cart itself.
+            \App\Models\Cart::where('user_id', $order->user_id)
+                ->first()
+                ?->items()
+                ->delete();
 
-        // Verify that the courier has reached the customer.
-        $position = $simulator->getCurrentPosition($delivery->id);
+            $lastPosition = Cache::get(
+                "delivery:{$delivery->id}:simulated_location"
+            );
 
-        if (
-            !$position ||
-            ($position['stage'] ?? null) !== 'arrived' ||
-            empty($position['arrived'])
-        ) {
-            throw ValidationException::withMessages([
-                'order' => 'The courier has not reached the customer yet.',
+            Cache::put(
+                "courier:{$delivery->courier_id}:latest_location",
+                [
+                    'courier_id' => $delivery->courier_id,
+                    'latitude' => $lastPosition['latitude'],
+                    'longitude' => $lastPosition['longitude'],
+                    'recorded_at' => now()->toDateTimeString(),
+                ],
+                now()->addMinutes(2)
+            );
+            
+            if ($lastPosition) {
+                CourierLocation::where('courier_id', $delivery->courier_id)
+                    ->latest('recorded_at')
+                    ->first()
+                    ?->update([
+                        'latitude' => $lastPosition['latitude'],
+                        'longitude' => $lastPosition['longitude'],
+                        'recorded_at' => now(),
+                    ]);
+            }
+    
+            // Remove delivery-specific cache entries.
+            Cache::forget("delivery:{$delivery->id}:route");
+            Cache::forget("delivery:{$delivery->id}:simulation");
+            Cache::forget("delivery:{$delivery->id}:simulated_location");
+            Cache::forget("delivery:{$delivery->id}:multi_stop_plan");
+    
+            return response()->json([
+                'success' => true,
+                'message' => 'Order completed successfully.',
             ]);
-        }
-
-        $latitude = $position['latitude'];
-        $longitude = $position['longitude'];
-
-        // Update the courier's first saved location record.
-        $initialLocation = CourierLocation::where(
-            'courier_id',
-            $delivery->courier_id
-        )
-            ->oldest('recorded_at')
-            ->first();
-
-        if ($initialLocation) {
-            $initialLocation->update([
-                'latitude' => $latitude,
-                'longitude' => $longitude,
-                'recorded_at' => now(),
-            ]);
-        }
-
-        // Complete delivery and order.
-        $delivery->update([
-            'status' => 'delivered',
-            'delivered_at' => now(),
-        ]);
-
-        \App\Models\Cart::where('user_id', $order->user_id)
-            ->first()
-            ?->items()
-            ->delete();
-
-        // Remove all known cache entries belonging to this delivery.
-        Cache::forget("delivery:{$delivery->id}:route");
-        Cache::forget("delivery:{$delivery->id}:simulation");
-        Cache::forget("delivery:{$delivery->id}:simulated_location");
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Order completed successfully.',
-        ]);
-    });
-}
-
+        });
+    }
     
 }

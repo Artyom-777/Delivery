@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Delivery extends Model
 {
@@ -43,5 +44,11 @@ class Delivery extends Model
     public function offers()
     {
         return $this->hasMany(CourierDeliveryOffer::class);
+    }
+
+    public function stops(): HasMany
+    {
+        return $this->hasMany(DeliveryStop::class)
+            ->orderBy('sequence');
     }
 }

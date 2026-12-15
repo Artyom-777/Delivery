@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 use App\Services\RouteService;
 use App\Services\CourierMovementSimulator;
 use Illuminate\Support\Facades\Log;
+use App\Services\MultiStopRouteService;
+use App\Models\DeliveryStop;
 
 class CourierController extends Controller
 {
@@ -55,8 +57,6 @@ class CourierController extends Controller
             'pendingOffer'
         ));
     }
-
-
   
     public function toggleAvailability()
     {
@@ -141,9 +141,12 @@ class CourierController extends Controller
         $activeDelivery = Delivery::where('courier_id', auth()->id())
             ->whereNotNull('assigned_at')
             ->whereNull('delivered_at')
-            ->with('order')
+            ->with([
+                'order',
+                'stops.restaurant',
+            ])
             ->first();
-
+    
         return view('courier.active-delivery', compact('activeDelivery'));
     }
 
@@ -158,8 +161,6 @@ class CourierController extends Controller
         return view('courier.delivery-history', compact('deliveries'));
     }
 
-
-   
     public function updateLocation(Request $request)
     {
         $validated = $request->validate([
@@ -214,225 +215,458 @@ class CourierController extends Controller
             ],
         ]);
     }
-
-        
-
+    
     public function acceptOffer(
         int $offerId,
-        RouteService $routeService,
+        MultiStopRouteService $multiStopRouteService,
         CourierMovementSimulator $simulator
     ) {
-        $courierId = auth()->id();
-    
-        $result = DB::transaction(function () use ($offerId, $courierId) {
-    
-            $offer = CourierDeliveryOffer::whereKey($offerId)
-                ->lockForUpdate()
-                ->first();
-    
-            if (
-                !$offer ||
-                $offer->courier_id !== $courierId ||
-                $offer->status !== 'pending'
-            ) {
-                return 'invalid';
-            }
-    
-            if ($offer->expires_at->isPast()) {
-                $offer->update([
-                    'status' => 'expired',
-                    'responded_at' => now(),
-                ]);
-    
-                return 'expired';
-            }
-    
-            $delivery = Delivery::whereKey($offer->delivery_id)
-                ->lockForUpdate()
-                ->first();
-    
-            if (
-                !$delivery ||
-                $delivery->courier_id !== null ||
-                $delivery->status !== 'pending'
-            ) {
-                return 'unavailable';
-            }
-    
-            $hasActiveDelivery = Delivery::where('courier_id', $courierId)
-                ->whereNotNull('assigned_at')
-                ->whereNull('delivered_at')
-                ->exists();
-    
-            if ($hasActiveDelivery) {
-                return 'active_delivery';
-            }
-    
+    $courierId = auth()->id();
+
+    $result = DB::transaction(function () use ($offerId, $courierId) {
+
+        $offer = CourierDeliveryOffer::whereKey($offerId)
+            ->lockForUpdate()
+            ->first();
+
+        if (
+            !$offer ||
+            $offer->courier_id !== $courierId ||
+            $offer->status !== 'pending'
+        ) {
+            return 'invalid';
+        }
+
+        if ($offer->expires_at->isPast()) {
             $offer->update([
-                'status' => 'accepted',
+                'status' => 'expired',
                 'responded_at' => now(),
             ]);
-    
-            $delivery->update([
-                'courier_id' => $courierId,
-                'status' => 'assigned',
-                'assigned_at' => now(),
-            ]);
-    
-            return $delivery->id;
-        });
-    
-        if (!is_int($result)) {
-            return response()->json([
-                'success' => false,
-                'message' => $result,
-            ], 409);
+
+            return 'expired';
         }
-    
-        try {
-            $delivery = Delivery::with([
-                'order.address',
-                'order.items.food.restaurant',
-            ])->findOrFail($result);
-    
-            $restaurant = $delivery->order
-                ->items
-                ->first()
-                ?->food
-                ?->restaurant;
-    
-            $customerAddress = $delivery->order->address;
-    
+
+        $delivery = Delivery::whereKey($offer->delivery_id)
+            ->lockForUpdate()
+            ->first();
+
+        if (
+            !$delivery ||
+            $delivery->courier_id !== null ||
+            $delivery->status !== 'pending'
+        ) {
+            return 'unavailable';
+        }
+
+        $hasActiveDelivery = Delivery::where('courier_id', $courierId)
+            ->whereNotNull('assigned_at')
+            ->whereNull('delivered_at')
+            ->exists();
+
+        if ($hasActiveDelivery) {
+            return 'active_delivery';
+        }
+
+        $offer->update([
+            'status' => 'accepted',
+            'responded_at' => now(),
+        ]);
+
+        $delivery->update([
+            'courier_id' => $courierId,
+            'status' => 'assigned',
+            'assigned_at' => now(),
+        ]);
+
+        return $delivery->id;
+    });
+
+    if (!is_int($result)) {
+        return response()->json([
+            'success' => false,
+            'message' => $result,
+        ], 409);
+    }
+
+    try {
+        $delivery = Delivery::with([
+            'order.address',
+            'order.items.food.restaurant',
+        ])->findOrFail($result);
+
+        $customerAddress = $delivery->order->address;
+
+        if (
+            !$customerAddress ||
+            $customerAddress->latitude === null ||
+            $customerAddress->longitude === null
+        ) {
+            throw new \RuntimeException(
+                'Customer address coordinates are missing.'
+            );
+        }
+
+        // Get all restaurants from order items.
+        $restaurants = $delivery->order->items
+            ->map(fn ($item) => $item->food?->restaurant)
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        if ($restaurants->isEmpty()) {
+            throw new \RuntimeException(
+                'No restaurants found in this order.'
+            );
+        }
+
+        foreach ($restaurants as $restaurant) {
             if (
-                !$restaurant ||
+                !$restaurant->is_active ||
                 $restaurant->latitude === null ||
                 $restaurant->longitude === null
             ) {
                 throw new \RuntimeException(
-                    'Restaurant location is missing.'
+                    'A restaurant is inactive or its location is missing.'
                 );
             }
-    
-            if (
-                !$customerAddress ||
-                $customerAddress->latitude === null ||
-                $customerAddress->longitude === null
-            ) {
-                throw new \RuntimeException(
-                    'Customer address coordinates are missing.'
-                );
-            }
-    
-            // Get courier's latest location.
-            $location = Cache::get(
-                "courier:{$courierId}:latest_location"
-            );
-    
-            if (!$location) {
-                $location = CourierLocation::where(
-                    'courier_id',
-                    $courierId
-                )
-                    ->latest('recorded_at')
-                    ->first();
-            }
-    
-            $latitude = data_get($location, 'latitude');
-            $longitude = data_get($location, 'longitude');
-    
-            if ($latitude === null || $longitude === null) {
-                throw new \RuntimeException(
-                    'Courier location is unavailable.'
-                );
-            }
-    
-            // ROUTE 1: Courier -> Restaurant.
-            $restaurantRoute = $routeService->getDrivingRoute(
-                (float) $latitude,
-                (float) $longitude,
-                (float) $restaurant->latitude,
-                (float) $restaurant->longitude
-            );
-    
-            // ROUTE 2: Restaurant -> Customer.
-            $customerRoute = $routeService->getDrivingRoute(
-                (float) $restaurant->latitude,
-                (float) $restaurant->longitude,
-                (float) $customerAddress->latitude,
-                (float) $customerAddress->longitude
-            );
-    
-            // Combine both routes for the map polyline.
-            $combinedCoordinates = array_merge(
-                $restaurantRoute['coordinates'],
-                array_slice($customerRoute['coordinates'], 1)
-            );
-    
-            $combinedRoute = [
-                'coordinates' => $combinedCoordinates,
-    
-                'distance_meters' =>
-                    $restaurantRoute['distance_meters'] +
-                    $customerRoute['distance_meters'],
-    
-                'distance_km' => round(
-                    (
-                        $restaurantRoute['distance_meters'] +
-                        $customerRoute['distance_meters']
-                    ) / 1000,
-                    2
-                ),
-    
-                'duration_seconds' =>
-                    $restaurantRoute['duration_seconds'] +
-                    $customerRoute['duration_seconds'],
-    
-                'duration_minutes' => (int) ceil(
-                    (
-                        $restaurantRoute['duration_seconds'] +
-                        $customerRoute['duration_seconds']
-                    ) / 60
-                ),
-            ];
-    
-            // Save combined route for customer tracking map.
-            Cache::put(
-                "delivery:{$delivery->id}:route",
-                $combinedRoute,
-                now()->addHours(2)
-            );
-    
-            // Start the two-stage simulation.
-            $simulator->startJourney(
-                $delivery->id,
-                $restaurantRoute['coordinates'],
-                $customerRoute['coordinates'],
-                60, // Courier -> Restaurant: 60 seconds
-                60, // Restaurant -> Customer: 60 seconds
-                5   // Waiting at restaurant: 5 seconds
-            );
-    
-        } catch (\Throwable $e) {
-            Log::error('Courier journey simulation failed.', [
-                'delivery_id' => $result,
-                'courier_id' => $courierId,
-                'error' => $e->getMessage(),
-            ]);
-    
-            return response()->json([
-                'success' => true,
-                'tracking_ready' => false,
-                'message' => 'Delivery accepted, but tracking could not be started.',
-            ]);
         }
-    
+
+        // Get courier's latest location.
+        $location = Cache::get(
+            "courier:{$courierId}:latest_location"
+        );
+
+        if (!$location) {
+            $location = CourierLocation::where(
+                'courier_id',
+                $courierId
+            )
+                ->latest('recorded_at')
+                ->first();
+        }
+
+        $latitude = data_get($location, 'latitude');
+        $longitude = data_get($location, 'longitude');
+
+        if ($latitude === null || $longitude === null) {
+            throw new \RuntimeException(
+                'Courier location is unavailable.'
+            );
+        }
+
+        $restaurantPoints = $restaurants->map(fn ($restaurant) => [
+            'id' => $restaurant->id,
+            'latitude' => (float) $restaurant->latitude,
+            'longitude' => (float) $restaurant->longitude,
+        ])->all();
+
+        // Build complete route:
+        // Courier -> all restaurants -> Customer.
+        $routePlan = $multiStopRouteService->buildRoute(
+            $restaurantPoints,
+            [
+                'latitude' => (float) $latitude,
+                'longitude' => (float) $longitude,
+            ],
+            [
+                'latitude' => (float) $customerAddress->latitude,
+                'longitude' => (float) $customerAddress->longitude,
+            ]
+        );
+
+        // Save all restaurant stops in database.
+        DB::transaction(function () use ($delivery, $routePlan) {
+
+            $delivery->stops()->delete();
+
+            foreach ($routePlan['stops'] as $index => $stop) {
+                $delivery->stops()->create([
+                    'restaurant_id' => $stop['id'],
+                    'sequence' => $index + 1,
+                    'status' => 'pending',
+                ]);
+            }
+        });
+
+        // Save complete route for tracking.
+        $combinedRoute = [
+            'coordinates' => $routePlan['coordinates'],
+            'distance_meters' => $routePlan['total_distance_meters'],
+            'distance_km' => round(
+                $routePlan['total_distance_meters'] / 1000,
+                2
+            ),
+            'duration_seconds' => $routePlan['total_duration_seconds'],
+            'duration_minutes' => (int) ceil(
+                $routePlan['total_duration_seconds'] / 60
+            ),
+            'legs' => $routePlan['legs'],
+            'stops' => $routePlan['stops'],
+        ];
+
+        Cache::put(
+            "delivery:{$delivery->id}:route",
+            $combinedRoute,
+            now()->addHours(2)
+        );
+
+        // Save route plan for multi-stop simulation.
+        Cache::put(
+            "delivery:{$delivery->id}:multi_stop_plan",
+            $routePlan,
+            now()->addHours(2)
+        );
+
+        $simulator->startMultiStopJourney(
+            $delivery->id,
+            $routePlan['legs']
+        );
+
+    } catch (\Throwable $e) {
+
+        Log::error('Multi-stop courier route creation failed.', [
+            'delivery_id' => $result,
+            'courier_id' => $courierId,
+            'error' => $e->getMessage(),
+        ]);
+
         return response()->json([
             'success' => true,
-            'tracking_ready' => true,
-            'message' => 'Delivery accepted successfully.',
+            'tracking_ready' => false,
+            'message' => 'Delivery accepted, but route creation failed.',
         ]);
     }
-    
+
+    return response()->json([
+        'success' => true,
+        'tracking_ready' => false,
+        'route_ready' => true,
+        'message' => 'Delivery accepted and all restaurant stops created.',
+    ]);
+}
+
+public function restaurantArrived(
+    Delivery $delivery,
+    CourierMovementSimulator $simulator
+) {
+    DB::transaction(function () use ($delivery, $simulator) {
+
+        $lockedDelivery = Delivery::whereKey($delivery->id)
+            ->where('courier_id', auth()->id())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if (
+            $lockedDelivery->delivered_at !== null ||
+            !in_array($lockedDelivery->status, ['assigned', 'at_restaurant'])
+        ) {
+            abort(409, 'Delivery is not awaiting restaurant arrival.');
+        }
+
+        // Get the courier's simulated position.
+        $position = $simulator->getCurrentPosition($lockedDelivery->id);
+
+        if (
+            !$position ||
+            ($position['stage'] ?? null) !== 'waiting_at_restaurant'
+        ) {
+            abort(409, 'You have not reached the restaurant yet.');
+        }
+
+        $restaurantId = $position['restaurant_id'] ?? null;
+
+        if (!$restaurantId) {
+            abort(409, 'Current restaurant was not identified.');
+        }
+
+        // Find the next restaurant stop.
+        $stop = DeliveryStop::where('delivery_id', $lockedDelivery->id)
+            ->where('restaurant_id', $restaurantId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $nextStop = DeliveryStop::where('delivery_id', $lockedDelivery->id)
+            ->where('status', '!=', 'picked_up')
+            ->orderBy('sequence')
+            ->first();
+
+        if (!$nextStop || $nextStop->id !== $stop->id) {
+            abort(409, 'This is not the next restaurant stop.');
+        }
+
+        if ($stop->status !== 'pending') {
+            abort(409, 'Restaurant arrival already confirmed.');
+        }
+
+        // Update the individual restaurant stop.
+        $stop->update([
+            'status' => 'arrived',
+            'arrived_at' => now(),
+        ]);
+
+        // Update the overall delivery status.
+        $lockedDelivery->update([
+            'status' => 'at_restaurant',
+            'restaurant_arrived_at' => now(),
+        ]);
+    });
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Restaurant arrival confirmed.',
+    ]);
+}
+
+public function confirmStopPickup(
+    Delivery $delivery,
+    DeliveryStop $stop,
+    CourierMovementSimulator $simulator
+) {
+    $result = DB::transaction(function () use (
+        $delivery,
+        $stop,
+        $simulator
+    ) {
+        $lockedDelivery = Delivery::whereKey($delivery->id)
+            ->where('courier_id', auth()->id())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        if (
+            $lockedDelivery->delivered_at !== null ||
+            $lockedDelivery->status !== 'at_restaurant'
+        ) {
+            abort(409, 'Delivery is not at a restaurant.');
+        }
+
+        $lockedStop = DeliveryStop::whereKey($stop->id)
+            ->where('delivery_id', $lockedDelivery->id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        // Check that this is the next restaurant.
+        $nextStop = DeliveryStop::where(
+            'delivery_id',
+            $lockedDelivery->id
+        )
+            ->where('status', '!=', 'picked_up')
+            ->orderBy('sequence')
+            ->first();
+
+        if (!$nextStop || $nextStop->id !== $lockedStop->id) {
+            abort(409, 'This is not the next restaurant.');
+        }
+
+        if ($lockedStop->status !== 'arrived') {
+            abort(409, 'You must confirm arrival first.');
+        }
+
+        // Verify the simulator is waiting at this restaurant.
+        $position = $simulator->getCurrentPosition(
+            $lockedDelivery->id
+        );
+
+        if (
+            !$position ||
+            ($position['stage'] ?? null) !== 'waiting_at_restaurant' ||
+            (int) ($position['restaurant_id'] ?? 0) !==
+                (int) $lockedStop->restaurant_id
+        ) {
+            abort(409, 'Courier has not reached this restaurant.');
+        }
+
+        // Confirm food pickup.
+        $lockedStop->update([
+            'status' => 'picked_up',
+            'picked_up_at' => now(),
+        ]);
+
+        // Start the next route leg.
+        $newPosition = $simulator->advanceToNextLeg(
+            $lockedDelivery->id
+        );
+
+        // If there is no next restaurant, the courier is going
+        // to the customer.
+        if ($newPosition['restaurant_id'] === null) {
+            $lockedDelivery->update([
+                'status' => 'on_the_way',
+                'picked_up_at' => now(),
+            ]);
+        } else {
+            // Prepare for the next restaurant.
+            $lockedDelivery->update([
+                'status' => 'assigned',
+                'restaurant_arrived_at' => null,
+            ]);
+        }
+
+        return [
+            'stop_id' => $lockedStop->id,
+            'position' => $newPosition,
+        ];
+    });
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Restaurant pickup confirmed.',
+        'stop_id' => $result['stop_id'],
+        'next_position' => $result['position'],
+    ]);
+}
+   
+public function customerArrived(
+    Delivery $delivery,
+    CourierMovementSimulator $simulator
+) {
+    $delivery = Delivery::whereKey($delivery->id)
+        ->where('courier_id', auth()->id())
+        ->firstOrFail();
+
+    if ($delivery->status !== 'on_the_way') {
+        return response()->json([
+            'success' => false,
+            'message' => 'Delivery is not on the way.',
+        ], 409);
+    }
+
+    // All restaurant stops must be picked up.
+    $hasPendingStops = DeliveryStop::where(
+        'delivery_id',
+        $delivery->id
+    )
+        ->where('status', '!=', 'picked_up')
+        ->exists();
+
+    if ($hasPendingStops) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Not all restaurant pickups are completed.',
+        ], 409);
+    }
+
+    $position = $simulator->getCurrentPosition($delivery->id);
+
+    if (
+        !$position ||
+        ($position['stage'] ?? null) !== 'arrived_customer' ||
+        !($position['arrived'] ?? false)
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => 'You have not reached the customer yet.',
+        ], 409);
+    }
+
+    $delivery->update([
+        'status' => 'arrived_at_customer',
+    ]);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Customer arrival confirmed.',
+    ]);
+}
 
     public function rejectOffer(
         int $offerId,
@@ -507,6 +741,58 @@ class CourierController extends Controller
                 'expires_at' => $offer->expires_at->timestamp,
                 'accept_url' => route('courier.offers.accept', $offer->id),
                 'reject_url' => route('courier.offers.reject', $offer->id),
+            ],
+        ]);
+    }
+
+    public function deliveryProgress(
+        Delivery $delivery,
+        CourierMovementSimulator $simulator
+    ) {
+        $delivery = Delivery::whereKey($delivery->id)
+            ->where('courier_id', auth()->id())
+            ->with(['order.items.food.restaurant'])
+            ->firstOrFail();
+    
+        $position = $simulator->getCurrentPosition($delivery->id);
+    
+        $countdownRemaining = 0;
+    
+        if (
+            $delivery->status === 'at_restaurant' &&
+            $delivery->restaurant_arrived_at
+        ) {
+            $elapsed = $delivery->restaurant_arrived_at
+                ->diffInSeconds(now());
+    
+            $countdownRemaining = max(0, 5 - $elapsed);
+        }
+    
+        $restaurant = $delivery->order?->items
+            ?->first()?->food?->restaurant;
+
+        $endpoints = $simulator->getJourneyEndpoints($delivery->id);
+    
+        return response()->json([
+            'success' => true,
+            'status' => $delivery->status,
+            'stage' => $position['stage'] ?? null,
+            'progress' => $position['progress'] ?? 0,
+            'countdown_remaining' => $countdownRemaining,
+    
+            'courier' => [
+                'latitude' => $position['latitude'] ?? null,
+                'longitude' => $position['longitude'] ?? null,
+            ],
+    
+            'restaurant' => [
+                'latitude' => $restaurant?->latitude,
+                'longitude' => $restaurant?->longitude,
+            ],
+
+            'customer' => [
+                'latitude' => $endpoints['customer']['latitude'] ?? null,
+                'longitude' => $endpoints['customer']['longitude'] ?? null,
             ],
         ]);
     }

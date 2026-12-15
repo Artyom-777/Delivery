@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Restaurant extends Model
 {
@@ -40,5 +41,10 @@ class Restaurant extends Model
             'longitude' => 'decimal:7',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function deliveryStops(): HasMany
+    {
+        return $this->hasMany(DeliveryStop::class);
     }
 }

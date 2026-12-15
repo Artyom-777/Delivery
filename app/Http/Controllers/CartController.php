@@ -10,50 +10,39 @@ use App\Models\CartItem;
 
 class CartController extends Controller
 {
-    public function add(Request $request, Food $food)
-    {
-        $request->validate([
-            'quantity' => ['nullable', 'integer', 'min:1', 'max:99'],
-        ]);
+   
+public function add(Request $request, Food $food)
+{
+    $request->validate([
+        'quantity' => ['nullable', 'integer', 'min:1', 'max:99'],
+    ]);
 
-        if (!$food->is_available) {
-            return back()->with('error', 'This food is currently unavailable.');
-        }
-
-        $cart = Cart::firstOrCreate([
-            'user_id' => Auth::id(),
-        ]);
-
-        $hasDifferentRestaurant = $cart->items()
-            ->whereHas('food', function ($query) use ($food) {
-                $query->where('restaurant_id', '!=', $food->restaurant_id);
-            })
-            ->exists();
-
-        if ($hasDifferentRestaurant) {
-            return back()->with(
-                'error',
-                'You can order food from only one restaurant at a time.'
-            );
-        }
-
-        $quantity = (int) $request->input('quantity', 1);
-
-        $cartItem = $cart->items()
-            ->where('food_id', $food->id)
-            ->first();
-
-        if ($cartItem) {
-            $cartItem->increment('quantity', $quantity);
-        } else {
-            $cart->items()->create([
-                'food_id' => $food->id,
-                'quantity' => $quantity,
-            ]);
-        }
-
-        return back()->with('success', 'Food added to cart!');
+    if (!$food->is_available) {
+        return back()->with('error', 'This food is currently unavailable.');
     }
+
+    $cart = Cart::firstOrCreate([
+        'user_id' => Auth::id(),
+    ]);
+
+    $quantity = (int) $request->input('quantity', 1);
+
+    $cartItem = $cart->items()
+        ->where('food_id', $food->id)
+        ->first();
+
+    if ($cartItem) {
+        $cartItem->increment('quantity', $quantity);
+    } else {
+        $cart->items()->create([
+            'food_id' => $food->id,
+            'quantity' => $quantity,
+        ]);
+    }
+
+    return back()->with('success', 'Food added to cart!');
+}
+
 
     public function index()
     {

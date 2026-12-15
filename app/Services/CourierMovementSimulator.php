@@ -137,93 +137,187 @@ class CourierMovementSimulator
         );
     }
 
-    public function getCurrentPosition(int $deliveryId): ?array
+
+public function startMultiStopJourney(
+    int $deliveryId,
+    array $legs,
+    int $legDurationSeconds = 15
+): void {
+    if (empty($legs)) {
+        throw new InvalidArgumentException('Journey legs are empty.');
+    }
+
+    if ($legDurationSeconds < 1) {
+        throw new InvalidArgumentException('Invalid leg duration.');
+    }
+
+    $normalizedLegs = [];
+
+    foreach ($legs as $leg) {
+        if (
+            empty($leg['type']) ||
+            empty($leg['route']['coordinates'])
+        ) {
+            throw new InvalidArgumentException('Invalid journey leg.');
+        }
+
+        $normalizedLegs[] = [
+            'type' => $leg['type'],
+            'restaurant_id' => $leg['restaurant_id'] ?? null,
+            'coordinates' => $this->normalizeCoordinates(
+                $leg['route']['coordinates']
+            ),
+            'duration_seconds' => $legDurationSeconds,
+        ];
+    }
+
+    Cache::put(
+        $this->routeKey($deliveryId),
+        [
+            'type' => 'multi_stop',
+            'legs' => $normalizedLegs,
+            'current_leg' => 0,
+            'started_at' => now()->timestamp,
+            'leg_started_at' => now()->timestamp,
+            'waiting' => false,
+        ],
+        now()->addHours(2)
+    );
+
+    $firstCoordinate = $normalizedLegs[0]['coordinates'][0];
+
+    Cache::put(
+        $this->locationKey($deliveryId),
+        [
+            'latitude' => $firstCoordinate['latitude'],
+            'longitude' => $firstCoordinate['longitude'],
+            'arrived' => false,
+            'stage' => 'moving',
+            'progress' => 0,
+            'current_leg' => 0,
+        ],
+        now()->addHours(2)
+    );
+}
+
+
+    public function startCustomerLeg(int $deliveryId): void
     {
-        $simulation = Cache::get(
-            $this->routeKey($deliveryId)
+        $simulation = Cache::get($this->routeKey($deliveryId));
+
+        if (!$simulation || ($simulation['type'] ?? null) !== 'journey') {
+            throw new InvalidArgumentException('Journey not found.');
+        }
+
+        $simulation['customer_started_at'] = now()->timestamp;
+
+        Cache::put(
+            $this->routeKey($deliveryId),
+            $simulation,
+            now()->addHours(2)
         );
 
+        $restaurantPosition = end($simulation['restaurant_route']);
+
+        Cache::put(
+            $this->locationKey($deliveryId),
+            [
+                'latitude' => $restaurantPosition['latitude'],
+                'longitude' => $restaurantPosition['longitude'],
+                'arrived' => false,
+                'stage' => 'to_customer',
+                'progress' => 0,
+            ],
+            now()->addHours(2)
+        );
+    }
+
+    public function getJourneyEndpoints(int $deliveryId): ?array
+    {
+        $simulation = Cache::get($this->routeKey($deliveryId));
+
+        if (
+            !$simulation ||
+            ($simulation['type'] ?? null) !== 'journey'
+        ) {
+            return null;
+        }
+
+        $restaurantRoute = $simulation['restaurant_route'];
+        $customerRoute = $simulation['customer_route'];
+
+        $restaurant = end($restaurantRoute);
+        $customer = end($customerRoute);
+
+        return [
+            'restaurant' => $restaurant,
+            'customer' => $customer,
+        ];
+    }
+
+    public function getCurrentPosition(int $deliveryId): ?array
+    {
+        $simulation = Cache::get($this->routeKey($deliveryId));
+    
         if (!$simulation) {
             return null;
         }
 
-        $elapsed = max(
-            0,
-            now()->timestamp - $simulation['started_at']
-        );
 
-        // New two-route journey.
-        if (($simulation['type'] ?? null) === 'journey') {
-            $restaurantDuration =
-                $simulation['restaurant_duration'];
+        if (($simulation['type'] ?? null) === 'multi_stop') {
 
-            $stopSeconds = $simulation['stop_seconds'];
+            $currentLegIndex = $simulation['current_leg'] ?? 0;
+            $legs = $simulation['legs'] ?? [];
 
-            $customerDuration =
-                $simulation['customer_duration'];
-
-            $totalDuration =
-                $restaurantDuration +
-                $stopSeconds +
-                $customerDuration;
-
-            if ($elapsed < $restaurantDuration) {
-                $progress = $elapsed / $restaurantDuration;
-
-                $position = $this->interpolatePosition(
-                    $simulation['restaurant_route'],
-                    $progress
-                );
-
-                $stage = 'to_restaurant';
-
-            } elseif (
-                $elapsed < $restaurantDuration + $stopSeconds
-            ) {
-                // Courier stays at the restaurant.
-                $position = end(
-                    $simulation['restaurant_route']
-                );
-
-                $stage = 'waiting_at_restaurant';
-
-            } elseif ($elapsed < $totalDuration) {
-                $customerElapsed =
-                    $elapsed -
-                    $restaurantDuration -
-                    $stopSeconds;
-
-                $progress = min(
-                    1,
-                    $customerElapsed / $customerDuration
-                );
-
-                $position = $this->interpolatePosition(
-                    $simulation['customer_route'],
-                    $progress
-                );
-
-                $stage = 'to_customer';
-
-            } else {
-                $position = end(
-                    $simulation['customer_route']
-                );
-
-                $stage = 'arrived';
+            if (!isset($legs[$currentLegIndex])) {
+                return null;
             }
 
-            $overallProgress = min(
-                100,
-                ($elapsed / $totalDuration) * 100
+            $leg = $legs[$currentLegIndex];
+            $coordinates = $leg['coordinates'];
+            $duration = max(1, $leg['duration_seconds']);
+
+            // Եթե կուրյերը կանգնած է ռեստորանում կամ հասել է հաճախորդին։
+            if ($simulation['waiting'] ?? false) {
+                return Cache::get($this->locationKey($deliveryId));
+            }
+
+            $elapsed = max(
+                0,
+                now()->timestamp - $simulation['leg_started_at']
+            );
+
+            $progress = min(1, $elapsed / $duration);
+
+            $position = $this->interpolatePosition(
+                $coordinates,
+                $progress
+            );
+
+            $arrived = $progress >= 1;
+
+            $isCustomerLeg = $leg['type'] === 'restaurant_to_customer';
+
+            if ($arrived) {
+                $simulation['waiting'] = true;
+            }
+
+            Cache::put(
+                $this->routeKey($deliveryId),
+                $simulation,
+                now()->addHours(2)
             );
 
             $result = [
                 'latitude' => $position['latitude'],
                 'longitude' => $position['longitude'],
-                'arrived' => $stage === 'arrived',
-                'stage' => $stage,
-                'progress' => round($overallProgress, 2),
+                'arrived' => $arrived,
+                'stage' => $arrived
+                    ? ($isCustomerLeg ? 'arrived_customer' : 'waiting_at_restaurant')
+                    : 'moving',
+                'progress' => round($progress * 100, 2),
+                'current_leg' => $currentLegIndex,
+                'restaurant_id' => $leg['restaurant_id'] ?? null,
             ];
 
             Cache::put(
@@ -235,25 +329,158 @@ class CourierMovementSimulator
             return $result;
         }
 
-        // Old single-route simulation.
-        $duration = $simulation['duration_seconds'];
-
-        $progress = min(
-            1,
-            $elapsed / $duration
+    
+        if (($simulation['type'] ?? null) === 'journey') {
+    
+            $restaurantDuration = $simulation['restaurant_duration'];
+            $restaurantElapsed = max(
+                0,
+                now()->timestamp - $simulation['started_at']
+            );
+    
+            if (!isset($simulation['customer_started_at'])) {
+    
+                $progress = min(
+                    1,
+                    $restaurantElapsed / $restaurantDuration
+                );
+    
+                $position = $this->interpolatePosition(
+                    $simulation['restaurant_route'],
+                    $progress
+                );
+    
+                $arrived = $progress >= 1;
+    
+                $result = [
+                    'latitude' => $position['latitude'],
+                    'longitude' => $position['longitude'],
+                    'arrived' => false,
+                    'stage' => $arrived ? 'waiting_at_restaurant' : 'to_restaurant',
+                    'progress' => round($progress * 50, 2),
+                ];
+    
+            } else {
+    
+                $customerElapsed = max(
+                    0,
+                    now()->timestamp - $simulation['customer_started_at']
+                );
+    
+                $customerDuration = $simulation['customer_duration'];
+    
+                $progress = min(
+                    1,
+                    $customerElapsed / $customerDuration
+                );
+    
+                $position = $this->interpolatePosition(
+                    $simulation['customer_route'],
+                    $progress
+                );
+    
+                $result = [
+                    'latitude' => $position['latitude'],
+                    'longitude' => $position['longitude'],
+                    'arrived' => $progress >= 1,
+                    'stage' => $progress >= 1 ? 'arrived' : 'to_customer',
+                    'progress' => round(50 + ($progress * 50), 2),
+                ];
+            }
+    
+            Cache::put(
+                $this->locationKey($deliveryId),
+                $result,
+                now()->addHours(2)
+            );
+    
+            return $result;
+        }
+    
+        // Existing single-route simulation.
+        $elapsed = max(
+            0,
+            now()->timestamp - $simulation['started_at']
         );
-
+    
+        $duration = $simulation['duration_seconds'];
+    
+        $progress = min(1, $elapsed / $duration);
+    
         $position = $this->interpolatePosition(
             $simulation['coordinates'],
             $progress
         );
-
+    
         $result = [
             'latitude' => $position['latitude'],
             'longitude' => $position['longitude'],
             'arrived' => $progress >= 1,
             'stage' => $progress >= 1 ? 'arrived' : 'moving',
             'progress' => round($progress * 100, 2),
+        ];
+    
+        Cache::put(
+            $this->locationKey($deliveryId),
+            $result,
+            now()->addHours(2)
+        );
+    
+        return $result;
+    }
+
+
+    public function advanceToNextLeg(int $deliveryId): array
+    {
+        $simulation = Cache::get($this->routeKey($deliveryId));
+
+        if (!$simulation || ($simulation['type'] ?? null) !== 'multi_stop') {
+            throw new \RuntimeException('Multi-stop simulation not found.');
+        }
+
+        if (!($simulation['waiting'] ?? false)) {
+            throw new \RuntimeException('Courier has not arrived at the current stop.');
+        }
+
+        $currentLegIndex = $simulation['current_leg'] ?? 0;
+        $currentLeg = $simulation['legs'][$currentLegIndex] ?? null;
+
+        if (!$currentLeg) {
+            throw new \RuntimeException('Current route leg not found.');
+        }
+
+        // Հաճախորդի մոտ հասնելուց հետո հաջորդ հատված չկա։
+        if ($currentLeg['type'] === 'restaurant_to_customer') {
+            throw new \RuntimeException('Courier has already reached the customer.');
+        }
+
+        $nextLegIndex = $currentLegIndex + 1;
+        $nextLeg = $simulation['legs'][$nextLegIndex] ?? null;
+
+        if (!$nextLeg) {
+            throw new \RuntimeException('Next route leg not found.');
+        }
+
+        $simulation['current_leg'] = $nextLegIndex;
+        $simulation['leg_started_at'] = now()->timestamp;
+        $simulation['waiting'] = false;
+
+        Cache::put(
+            $this->routeKey($deliveryId),
+            $simulation,
+            now()->addHours(2)
+        );
+
+        $firstCoordinate = $nextLeg['coordinates'][0];
+
+        $result = [
+            'latitude' => $firstCoordinate['latitude'],
+            'longitude' => $firstCoordinate['longitude'],
+            'arrived' => false,
+            'stage' => 'moving',
+            'progress' => 0,
+            'current_leg' => $nextLegIndex,
+            'restaurant_id' => $nextLeg['restaurant_id'] ?? null,
         ];
 
         Cache::put(
@@ -264,6 +491,7 @@ class CourierMovementSimulator
 
         return $result;
     }
+
 
     private function interpolatePosition(
         array $coordinates,
@@ -343,4 +571,5 @@ class CourierMovementSimulator
             sqrt(1 - $value)
         );
     }
+
 }

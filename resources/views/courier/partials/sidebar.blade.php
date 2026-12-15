@@ -13,12 +13,6 @@
             <span>Dashboard</span>
         </a>
 
-        <a href="{{ route('courier.profile') }}"
-           class="{{ request()->routeIs('courier.profile*') ? 'active' : '' }}">
-            <i class="fa-solid fa-user"></i>
-            <span>My Profile</span>
-        </a>
-
         <a href="{{ route('courier.active-delivery') }}"
            class="{{ request()->routeIs('courier.active-delivery') ? 'active' : '' }}">
             <i class="fa-solid fa-truck-fast"></i>
@@ -29,6 +23,12 @@
            class="{{ request()->routeIs('courier.delivery-history') ? 'active' : '' }}">
             <i class="fa-solid fa-clock-rotate-left"></i>
             <span>Delivery History</span>
+        </a>
+
+        <a href="{{ route('courier.profile') }}"
+           class="{{ request()->routeIs('courier.profile*') ? 'active' : '' }}">
+            <i class="fa-solid fa-user"></i>
+            <span>My Profile</span>
         </a>
 
         {{-- Active Delivery և History կավելացնենք համապատասխան էջերը ստեղծելուց հետո --}}

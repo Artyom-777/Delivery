@@ -256,60 +256,89 @@ export default function () {
     });
 
 
+
     const mapElement = document.getElementById('checkout-map');
 
     if (!mapElement) {
         return;
     }
     
-    // Restaurant coordinates
-    const restaurantLat = Number(mapElement.dataset.restaurantLatitude);
-    const restaurantLng = Number(mapElement.dataset.restaurantLongitude);
-    const restaurantName = mapElement.dataset.restaurantName;
+    // Get all restaurants from Blade
+    let restaurants = [];
     
-    const hasRestaurantCoordinates =
-        mapElement.dataset.restaurantLatitude !== '' &&
-        mapElement.dataset.restaurantLongitude !== '' &&
-        Number.isFinite(restaurantLat) &&
-        Number.isFinite(restaurantLng) &&
-        restaurantLat >= -90 &&
-        restaurantLat <= 90 &&
-        restaurantLng >= -180 &&
-        restaurantLng <= 180;
+    try {
+        restaurants = JSON.parse(mapElement.dataset.restaurants || '[]');
+    } catch (error) {
+        console.error('Invalid restaurant coordinates:', error);
+    }
     
-    // Initialize map centered on restaurant
+    // Validate restaurant coordinates
+    restaurants = restaurants.filter(restaurant => {
+        const lat = Number(restaurant.latitude);
+        const lng = Number(restaurant.longitude);
+    
+        return (
+            Number.isFinite(lat) &&
+            Number.isFinite(lng) &&
+            lat >= -90 &&
+            lat <= 90 &&
+            lng >= -180 &&
+            lng <= 180
+        );
+    });
+    
+    // Initialize map
+    const defaultCenter = [40.1792, 44.4991];
+    
     const map = L.map('checkout-map').setView(
-        hasRestaurantCoordinates
-            ? [restaurantLat, restaurantLng]
-            : [40.1792, 44.4991],
-        16
+        restaurants.length
+            ? [restaurants[0].latitude, restaurants[0].longitude]
+            : defaultCenter,
+        13
     );
     
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
     
-    // Restaurant marker
-    if (hasRestaurantCoordinates) {
-        const restaurantIcon = L.divIcon({
-            className: 'restaurant-marker',
-            html: `
-                <div class="restaurant-marker-pin">
-                    <i class="fa-solid fa-utensils"></i>
-                </div>
-            `,
-            iconSize: [44, 44],
-            iconAnchor: [22, 42],
-            popupAnchor: [0, -42]
-        });
+    // Restaurant icon
+    const restaurantIcon = L.divIcon({
+        className: 'restaurant-marker',
+        html: `
+            <div class="restaurant-marker-pin">
+                <i class="fa-solid fa-utensils"></i>
+            </div>
+        `,
+        iconSize: [44, 44],
+        iconAnchor: [22, 42],
+        popupAnchor: [0, -42]
+    });
     
-        L.marker([restaurantLat, restaurantLng], {
+    // Add markers for all restaurants
+    const restaurantMarkers = [];
+    
+    restaurants.forEach(restaurant => {
+        const lat = Number(restaurant.latitude);
+        const lng = Number(restaurant.longitude);
+    
+        const marker = L.marker([lat, lng], {
             icon: restaurantIcon
-        })
-            .addTo(map)
-            .bindPopup(`<strong>${restaurantName}</strong>`);
+        }).addTo(map);
+    
+        const popupContent = document.createElement('strong');
+        popupContent.textContent = restaurant.name;
+    
+        marker.bindPopup(popupContent);
+    
+        restaurantMarkers.push(marker);
+    });
+    
+    // Fit map to show all restaurants
+    if (restaurantMarkers.length > 1) {
+        const bounds = L.featureGroup(restaurantMarkers).getBounds();
+        map.fitBounds(bounds, { padding: [40, 40] });
     }
-
+    
     let marker = null;
 
     // Form elements

@@ -158,6 +158,21 @@ Route::middleware('auth')->group(function () {
             Route::get('/offers/check',[CourierController::class, 'checkPendingOffer'])
                 ->name('offers.check');
 
+            Route::post('/deliveries/{delivery}/restaurant-arrived',[CourierController::class, 'restaurantArrived'])
+                ->name('deliveries.restaurant-arrived');
+                
+            Route::post('/deliveries/{delivery}/customer-arrived',[CourierController::class, 'customerArrived'])
+                ->name('deliveries.customer-arrived');
+
+            Route::get('/deliveries/{delivery}/progress', [CourierController::class, 'deliveryProgress'])
+                ->name('deliveries.progress');
+
+            Route::post('/deliveries/{delivery}/stops/{stop}/pickup',[CourierController::class, 'confirmStopPickup'])
+                ->name('deliveries.stops.pickup');
+
+            Route::post('/deliveries/{delivery}/stops/{stop}/pickup',[CourierController::class, 'confirmStopPickup'])
+                ->name('deliveries.stops.pickup');
+
         });
 
     // Customer routes

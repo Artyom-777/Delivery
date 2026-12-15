@@ -541,7 +541,10 @@ export default function () {
             // Show confirmation only after courier arrives.
             if (confirmButton) {
                 confirmButton.style.display =
-                    stage === 'arrived' ? 'block' : 'none';
+                    data.delivery_status === 'arrived_at_customer' ||
+                    stage === 'arrived_customer'
+                        ? 'block'
+                        : 'none';
             }
 
             if (courierMessageElement) {
@@ -561,7 +564,7 @@ export default function () {
                             `Courier is moving to you: ${data.courier.progress}%`;
                         break;
 
-                    case 'arrived':
+                    case 'arrived_customer':
                         courierMessageElement.textContent =
                             'Courier has arrived at your location!';
                         break;
