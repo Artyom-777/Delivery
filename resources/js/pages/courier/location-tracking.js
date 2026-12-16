@@ -69,7 +69,7 @@ export default function () {
         {
             enableHighAccuracy: true,
             maximumAge: 10000,
-            timeout: 30000,
+            timeout: 20000,
         }
     );
 

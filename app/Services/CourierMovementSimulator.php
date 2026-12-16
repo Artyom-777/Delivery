@@ -84,149 +84,63 @@ class CourierMovementSimulator
     }
 
     // Complete journey: Courier -> Restaurant -> Customer.
-    public function startJourney(
+    public function startMultiStopJourney(
         int $deliveryId,
-        array $restaurantRoute,
-        array $customerRoute,
-        int $restaurantDuration,
-        int $customerDuration,
-        int $stopSeconds = 5
+        array $legs,
+        int $legDurationSeconds = 15
     ): void {
-        if (
-            $restaurantDuration < 1 ||
-            $customerDuration < 1 ||
-            $stopSeconds < 0
-        ) {
-            throw new InvalidArgumentException(
-                'Invalid journey duration.'
-            );
+        if (empty($legs)) {
+            throw new InvalidArgumentException('Journey legs are empty.');
         }
 
-        $firstRoute = $this->normalizeCoordinates(
-            $restaurantRoute
-        );
+        if ($legDurationSeconds < 1) {
+            throw new InvalidArgumentException('Invalid leg duration.');
+        }
 
-        $secondRoute = $this->normalizeCoordinates(
-            $customerRoute
-        );
+        $normalizedLegs = [];
+
+        foreach ($legs as $leg) {
+            if (
+                empty($leg['type']) ||
+                empty($leg['route']['coordinates'])
+            ) {
+                throw new InvalidArgumentException('Invalid journey leg.');
+            }
+
+            $normalizedLegs[] = [
+                'type' => $leg['type'],
+                'restaurant_id' => $leg['restaurant_id'] ?? null,
+                'coordinates' => $this->normalizeCoordinates(
+                    $leg['route']['coordinates']
+                ),
+                'duration_seconds' => $legDurationSeconds,
+            ];
+        }
 
         Cache::put(
             $this->routeKey($deliveryId),
             [
-                'type' => 'journey',
-                'restaurant_route' => $firstRoute,
-                'customer_route' => $secondRoute,
-                'restaurant_duration' => $restaurantDuration,
-                'stop_seconds' => $stopSeconds,
-                'customer_duration' => $customerDuration,
+                'type' => 'multi_stop',
+                'legs' => $normalizedLegs,
+                'current_leg' => 0,
                 'started_at' => now()->timestamp,
+                'leg_started_at' => now()->timestamp,
+                'waiting' => false,
             ],
             now()->addHours(2)
         );
 
-        Cache::put(
-            $this->locationKey($deliveryId),
-            [
-                'latitude' => $firstRoute[0]['latitude'],
-                'longitude' => $firstRoute[0]['longitude'],
-                'arrived' => false,
-                'stage' => 'to_restaurant',
-                'progress' => 0,
-            ],
-            now()->addHours(2)
-        );
-    }
-
-
-public function startMultiStopJourney(
-    int $deliveryId,
-    array $legs,
-    int $legDurationSeconds = 15
-): void {
-    if (empty($legs)) {
-        throw new InvalidArgumentException('Journey legs are empty.');
-    }
-
-    if ($legDurationSeconds < 1) {
-        throw new InvalidArgumentException('Invalid leg duration.');
-    }
-
-    $normalizedLegs = [];
-
-    foreach ($legs as $leg) {
-        if (
-            empty($leg['type']) ||
-            empty($leg['route']['coordinates'])
-        ) {
-            throw new InvalidArgumentException('Invalid journey leg.');
-        }
-
-        $normalizedLegs[] = [
-            'type' => $leg['type'],
-            'restaurant_id' => $leg['restaurant_id'] ?? null,
-            'coordinates' => $this->normalizeCoordinates(
-                $leg['route']['coordinates']
-            ),
-            'duration_seconds' => $legDurationSeconds,
-        ];
-    }
-
-    Cache::put(
-        $this->routeKey($deliveryId),
-        [
-            'type' => 'multi_stop',
-            'legs' => $normalizedLegs,
-            'current_leg' => 0,
-            'started_at' => now()->timestamp,
-            'leg_started_at' => now()->timestamp,
-            'waiting' => false,
-        ],
-        now()->addHours(2)
-    );
-
-    $firstCoordinate = $normalizedLegs[0]['coordinates'][0];
-
-    Cache::put(
-        $this->locationKey($deliveryId),
-        [
-            'latitude' => $firstCoordinate['latitude'],
-            'longitude' => $firstCoordinate['longitude'],
-            'arrived' => false,
-            'stage' => 'moving',
-            'progress' => 0,
-            'current_leg' => 0,
-        ],
-        now()->addHours(2)
-    );
-}
-
-
-    public function startCustomerLeg(int $deliveryId): void
-    {
-        $simulation = Cache::get($this->routeKey($deliveryId));
-
-        if (!$simulation || ($simulation['type'] ?? null) !== 'journey') {
-            throw new InvalidArgumentException('Journey not found.');
-        }
-
-        $simulation['customer_started_at'] = now()->timestamp;
-
-        Cache::put(
-            $this->routeKey($deliveryId),
-            $simulation,
-            now()->addHours(2)
-        );
-
-        $restaurantPosition = end($simulation['restaurant_route']);
+        $firstCoordinate = $normalizedLegs[0]['coordinates'][0];
 
         Cache::put(
             $this->locationKey($deliveryId),
             [
-                'latitude' => $restaurantPosition['latitude'],
-                'longitude' => $restaurantPosition['longitude'],
+                'latitude' => $firstCoordinate['latitude'],
+                'longitude' => $firstCoordinate['longitude'],
                 'arrived' => false,
-                'stage' => 'to_customer',
+                'stage' => 'moving',
                 'progress' => 0,
+                'current_leg' => 0,
             ],
             now()->addHours(2)
         );
@@ -236,23 +150,38 @@ public function startMultiStopJourney(
     {
         $simulation = Cache::get($this->routeKey($deliveryId));
 
-        if (
-            !$simulation ||
-            ($simulation['type'] ?? null) !== 'journey'
-        ) {
+        if (!$simulation) {
             return null;
         }
 
-        $restaurantRoute = $simulation['restaurant_route'];
-        $customerRoute = $simulation['customer_route'];
+        // Multi-stop journey
+        if (($simulation['type'] ?? null) === 'multi_stop') {
+            $legs = $simulation['legs'] ?? [];
 
-        $restaurant = end($restaurantRoute);
-        $customer = end($customerRoute);
+            if (empty($legs)) {
+                return null;
+            }
 
-        return [
-            'restaurant' => $restaurant,
-            'customer' => $customer,
-        ];
+            $lastLeg = end($legs);
+            $lastCoordinate = end($lastLeg['coordinates']);
+
+            return [
+                'customer' => $lastCoordinate,
+            ];
+        }
+
+        // Legacy journey
+        if (($simulation['type'] ?? null) === 'journey') {
+            $restaurantRoute = $simulation['restaurant_route'];
+            $customerRoute = $simulation['customer_route'];
+
+            return [
+                'restaurant' => end($restaurantRoute),
+                'customer' => end($customerRoute),
+            ];
+        }
+
+        return null;
     }
 
     public function getCurrentPosition(int $deliveryId): ?array
@@ -428,7 +357,6 @@ public function startMultiStopJourney(
     
         return $result;
     }
-
 
     public function advanceToNextLeg(int $deliveryId): array
     {

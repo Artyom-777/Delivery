@@ -205,3 +205,73 @@
         justify-self: start;
     }
 }
+.dashboard {
+    .panel-heading {
+        p {
+            color: #929baa;
+            font-size: 12px;
+            margin: 6px 0 0;
+        }
+
+        .chart-period {
+            font-size: 12px;
+            color: #697588;
+            background: #f5f6fa;
+            padding: 8px 11px;
+            border-radius: 7px;
+        }
+    }
+
+    .chart-bars {
+        .chart-bar {
+            position: relative;
+
+            .bar-value {
+                position: absolute;
+                top: -22px;
+                left: 50%;
+                transform: translateX(-50%);
+                font-size: 11px;
+                color: #8993a4;
+            }
+        }
+    }
+
+    .recent-orders-list {
+        .order-row {
+            .order-info {
+                flex: 1;
+                min-width: 0;
+
+                small {
+                    display: block;
+                    max-width: 220px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+            }
+
+            .order-amount {
+                white-space: nowrap;
+                font-size: 13px;
+                color: #34415e;
+            }
+        }
+    }
+
+    .recent-orders-empty {
+        padding: 35px 15px;
+        text-align: center;
+        color: #9ba4b1;
+
+        i {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 13px;
+        }
+    }
+}

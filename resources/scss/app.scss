@@ -45,6 +45,7 @@
 @use './pages/checkout';
 @use './pages/order';
 @use './pages/customer/order-tracking';
+@use './pages/admin/orders';
 
 @keyframes notification-out {
    from {

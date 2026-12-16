@@ -51,7 +51,7 @@ class DeliveryDistanceService
     
         $distanceInKm = $distanceInMeters / 1000;
     
-        $billableKilometers = (int) ceil($distanceInKm);
+        $billableKilometers = (int) round($distanceInKm);
     
         return $billableKilometers * 200;
     }

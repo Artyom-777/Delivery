@@ -16,6 +16,7 @@
     class="order-tracking-page"
     id="order-tracking"
     data-location-url="{{ route('orders.tracking.location', $order) }}"
+    data-cart-url="{{ route('cart.index') }}"
     data-customer-latitude="{{ $order->address?->latitude ?? '' }}"
     data-customer-longitude="{{ $order->address?->longitude ?? '' }}"
     data-restaurant-latitude="{{ $restaurant?->latitude ?? '' }}"

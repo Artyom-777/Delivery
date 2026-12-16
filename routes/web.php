@@ -16,6 +16,8 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\CheckoutController;
 use App\Models\Delivery;
 use App\Http\Controllers\Customer\OrderTrackingController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\DashboardController;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
@@ -120,6 +122,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/foods/{food}', [FoodController::class, 'destroy'])
             ->name('foods.destroy');
 
+        Route::get('/orders', [AdminOrderController::class, 'index'])
+            ->name('orders.index');
+
+        Route::get('/orders/{order}', [AdminOrderController::class, 'show'])
+            ->name('orders.show');
+
+        Route::get('/dashboard', [DashboardController::class, 'index'])
+            ->name('dashboard');
+
     });
 
     // Courier routes
@@ -184,10 +195,8 @@ Route::middleware('auth')->group(function () {
                 return 'Customer Dashboard';
             })->name('customer.dashboard');
 
-            Route::post(
-                '/restaurants/{restaurant}/reviews',
-                [RestaurantReviewController::class, 'store']
-            )->name('customer.restaurants.reviews.store');
+            Route::post('/restaurants/{restaurant}/reviews',[RestaurantReviewController::class, 'store'])
+                ->name('customer.restaurants.reviews.store');
 
             Route::get('/checkout', [CheckoutController::class, 'index'])
                 ->name('customer.checkout');

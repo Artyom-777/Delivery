@@ -20,8 +20,7 @@
             </div>
             <div>
                 <p>Total Restaurants</p>
-                <h2>24</h2>
-                <span>↑ 12%</span>
+                <h2>{{ number_format($totalRestaurants) }}</h2>
             </div>
         </div>
 
@@ -31,8 +30,7 @@
             </div>
             <div>
                 <p>Total Orders</p>
-                <h2>1,286</h2>
-                <span>↑ 18%</span>
+                <h2>{{ number_format($totalOrders) }}</h2>
             </div>
         </div>
 
@@ -42,8 +40,7 @@
             </div>
             <div>
                 <p>Total Customers</p>
-                <h2>3,482</h2>
-                <span>↑ 9%</span>
+                <h2>{{ number_format($totalCustomers) }}</h2>
             </div>
         </div>
 
@@ -53,8 +50,7 @@
             </div>
             <div>
                 <p>Total Couriers</p>
-                <h2>56</h2>
-                <span>↑ 7%</span>
+                <h2>{{ number_format($totalCouriers) }}</h2>
             </div>
         </div>
 
@@ -63,81 +59,135 @@
     {{-- Dashboard bottom section --}}
     <div class="dashboard-grid">
 
+        {{-- Orders Chart --}}
         <section class="dashboard-panel orders-chart">
+
             <div class="panel-heading">
-                <h2>Orders Overview</h2>
-                <select>
-                    <option>Last 7 Days</option>
-                    <option>Last 30 Days</option>
-                </select>
+                <div>
+                    <h2>Orders Overview</h2>
+                    <p>Orders created during the last 7 days.</p>
+                </div>
+                <span class="chart-period">Last 7 Days</span>
             </div>
 
+            @php
+                $maxOrders = max($ordersChart->max('total'), 1);
+            @endphp
+
             <div class="chart-placeholder">
+
                 <div class="chart-bars">
-                    @foreach([35, 50, 68, 58, 82, 80, 100] as $height)
+
+                    @foreach($ordersChart as $day)
+                        @php
+                            $height = $day['total'] > 0
+                                ? max(($day['total'] / $maxOrders) * 100, 5)
+                                : 0;
+                        @endphp
+
                         <div class="chart-bar">
-                            <div style="height: {{ $height }}%"></div>
+                            <div
+                                style="height: {{ $height }}%;"
+                                title="{{ $day['total'] }} orders"
+                            ></div>
+
+                            <span class="bar-value">
+                                {{ $day['total'] }}
+                            </span>
                         </div>
                     @endforeach
+
                 </div>
 
                 <div class="chart-labels">
-                    <span>Mon</span>
-                    <span>Tue</span>
-                    <span>Wed</span>
-                    <span>Thu</span>
-                    <span>Fri</span>
-                    <span>Sat</span>
-                    <span>Sun</span>
+                    @foreach($ordersChart as $day)
+                        <span>{{ $day['label'] }}</span>
+                    @endforeach
                 </div>
+
             </div>
         </section>
 
+        {{-- Recent Orders --}}
         <section class="dashboard-panel recent-orders">
+
             <div class="panel-heading">
-                <h2>Recent Orders</h2>
-                <a href="{{ route('admin.orders.index') }}">View All →</a>
+                <div>
+                    <h2>Recent Orders</h2>
+                    <p>Latest customer orders.</p>
+                </div>
+
+                <a href="{{ route('admin.orders.index') }}">
+                    View All <i class="fa-solid fa-arrow-right"></i>
+                </a>
             </div>
 
-            <div class="order-row">
-                <div class="order-info">
-                    <strong>#1286</strong>
-                    <span>Burger House</span>
-                    <small>2 × Burger, 1 × Fries</small>
-                </div>
-                <strong>$18.50</strong>
-                <span class="order-status delivered">Delivered</span>
+            <div class="recent-orders-list">
+
+                @forelse($recentOrders as $order)
+
+                    @php
+                        $restaurants = $order->items
+                            ->map(fn($item) => $item->food?->restaurant?->name)
+                            ->filter()
+                            ->unique()
+                            ->values();
+
+                        $itemsSummary = $order->items
+                            ->map(fn($item) =>
+                                ($item->quantity ?? 1) . ' × ' .
+                                ($item->food?->name ?? 'Unknown item')
+                            )
+                            ->take(2)
+                            ->implode(', ');
+
+                        $status = strtolower($order->status);
+                    @endphp
+
+                    <div class="order-row">
+
+                        <div class="order-info">
+                            <strong>#{{ $order->id }}</strong>
+
+                            <span>
+                                {{ $order->user?->name ?? 'Unknown customer' }}
+                            </span>
+
+                            <small>
+                                {{ $restaurants->isNotEmpty()
+                                    ? $restaurants->implode(', ')
+                                    : 'No restaurant' }}
+                            </small>
+
+                            <small>
+                                {{ $itemsSummary }}
+                                @if($order->items->count() > 2)
+                                    +{{ $order->items->count() - 2 }} more
+                                @endif
+                            </small>
+                        </div>
+
+                        <strong class="order-amount">
+                            {{ number_format($order->total, 0) }} AMD
+                        </strong>
+
+                        <span class="order-status {{ $status }}">
+                            {{ ucfirst(str_replace('_', ' ', $status)) }}
+                        </span>
+
+                    </div>
+
+                @empty
+
+                    <div class="recent-orders-empty">
+                        <i class="fa-solid fa-receipt"></i>
+                        <p>No orders yet.</p>
+                    </div>
+
+                @endforelse
+
             </div>
 
-            <div class="order-row">
-                <div class="order-info">
-                    <strong>#1285</strong>
-                    <span>Pizza Point</span>
-                    <small>1 × Pizza Margherita</small>
-                </div>
-                <strong>$14.00</strong>
-                <span class="order-status progress">In Progress</span>
-            </div>
-
-            <div class="order-row">
-                <div class="order-info">
-                    <strong>#1284</strong>
-                    <span>Sushi Bar</span>
-                    <small>2 × Sushi Set</small>
-                </div>
-                <strong>$28.00</strong>
-                <span class="order-status delivered">Delivered</span>
-            </div>
-
-            <div class="order-row">
-                <div class="order-info">
-                    <strong>#1283</strong>
-                    <span>Taco Lab</span>
-                    <small>3 × Tacos</small>
-                </div>
-                <strong>$16.50</strong>
-                <span class="order-status cancelled">Cancelled</span>
-            </div>
         </section>
 
     </div>

@@ -192,14 +192,27 @@ class CourierController extends Controller
         ];
     
         // Save the first GPS location of this Online session to Database.
-        if (!Cache::get($sessionKey)) {
+        if (Cache::get($sessionKey) === false) {
     
-            $location = CourierLocation::create($locationData);
+            $location = CourierLocation::where('courier_id', $courierId)
+                ->latest('recorded_at')
+                ->first();
     
-            Cache::put($sessionKey, $location->id);
+            if ($location) {
+                $location->update([
+                    'latitude' => $validated['latitude'],
+                    'longitude' => $validated['longitude'],
+                    'recorded_at' => now(),
+                ]);
+            } else {
+                CourierLocation::create($locationData);
+            }
+    
+            // Mark that the Database has been updated for this session.
+            Cache::put($sessionKey, true);
         }
     
-        // Update the latest GPS location in Cache.
+        // Update only Cache during normal GPS tracking.
         Cache::put(
             $locationKey,
             $locationData,
@@ -278,6 +291,15 @@ class CourierController extends Controller
             'assigned_at' => now(),
         ]);
 
+        // Cancel all other pending offers for this delivery.
+        CourierDeliveryOffer::where('delivery_id', $delivery->id)
+        ->where('id', '!=', $offer->id)
+        ->where('status', 'pending')
+        ->update([
+            'status' => 'cancelled',
+            'responded_at' => now(),
+        ]);
+
         return $delivery->id;
     });
 
@@ -331,19 +353,33 @@ class CourierController extends Controller
             }
         }
 
-        // Get courier's latest location.
-        $location = Cache::get(
-            "courier:{$courierId}:latest_location"
-        );
+        // Always get courier's latest location from Database.
+        $location = CourierLocation::where('courier_id', $courierId)
+        ->latest('recorded_at')
+        ->first();
 
         if (!$location) {
-            $location = CourierLocation::where(
-                'courier_id',
-                $courierId
-            )
-                ->latest('recorded_at')
-                ->first();
+        throw new \RuntimeException(
+            'Courier location is unavailable in Database.'
+        );
         }
+
+        $latitude = (float) $location->latitude;
+        $longitude = (float) $location->longitude;
+
+        // Refresh courier's latest location in Cache using Database data.
+        $courierLocationData = [
+        'courier_id' => $courierId,
+        'latitude' => $latitude,
+        'longitude' => $longitude,
+        'recorded_at' => now()->toDateTimeString(),
+        ];
+
+        Cache::put(
+        "courier:{$courierId}:latest_location",
+        $courierLocationData,
+        now()->addMinutes(2)
+        );
 
         $latitude = data_get($location, 'latitude');
         $longitude = data_get($location, 'longitude');
@@ -439,7 +475,7 @@ class CourierController extends Controller
 
     return response()->json([
         'success' => true,
-        'tracking_ready' => false,
+        'tracking_ready' => true,
         'route_ready' => true,
         'message' => 'Delivery accepted and all restaurant stops created.',
     ]);
@@ -768,8 +804,11 @@ public function customerArrived(
             $countdownRemaining = max(0, 5 - $elapsed);
         }
     
-        $restaurant = $delivery->order?->items
-            ?->first()?->food?->restaurant;
+        $restaurants = $delivery->order?->items
+        ->map(fn ($item) => $item->food?->restaurant)
+        ->filter()
+        ->unique('id')
+        ->values();
 
         $endpoints = $simulator->getJourneyEndpoints($delivery->id);
     
@@ -785,10 +824,12 @@ public function customerArrived(
                 'longitude' => $position['longitude'] ?? null,
             ],
     
-            'restaurant' => [
-                'latitude' => $restaurant?->latitude,
-                'longitude' => $restaurant?->longitude,
-            ],
+            'restaurants' => $restaurants->map(fn ($restaurant) => [
+                'id' => $restaurant->id,
+                'name' => $restaurant->name,
+                'latitude' => $restaurant->latitude,
+                'longitude' => $restaurant->longitude,
+            ])->values(),
 
             'customer' => [
                 'latitude' => $endpoints['customer']['latitude'] ?? null,

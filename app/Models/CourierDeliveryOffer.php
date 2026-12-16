@@ -11,6 +11,7 @@ class CourierDeliveryOffer extends Model
         'delivery_id',
         'courier_id',
         'status',
+        'round',
         'expires_at',
         'responded_at',
     ];

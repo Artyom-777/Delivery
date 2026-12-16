@@ -29,18 +29,6 @@
             <i class="fa-solid fa-bag-shopping"></i>
             <span>Orders</span>
         </a>
-
-        <a href="{{ route('admin.customers.index') }}"
-           class="{{ request()->routeIs('admin.customers.*') ? 'active' : '' }}">
-            <i class="fa-solid fa-users"></i>
-            <span>Customers</span>
-        </a>
-
-        <a href="{{ route('admin.couriers.index') }}"
-           class="{{ request()->routeIs('admin.couriers.*') ? 'active' : '' }}">
-            <i class="fa-solid fa-motorcycle"></i>
-            <span>Couriers</span>
-        </a>
     </nav>
 
     <div class="sidebar-user">

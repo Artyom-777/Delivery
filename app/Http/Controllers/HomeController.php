@@ -32,7 +32,7 @@ class HomeController extends Controller
                 $query->where('is_active', true);
             })
             ->latest()
-            ->paginate(10);
+            ->get();
     
         return view('home', compact(
             'categories',

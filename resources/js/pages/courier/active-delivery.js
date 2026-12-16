@@ -46,8 +46,9 @@ export default function () {
 
     let map = null;
     let courierMarker = null;
-    let restaurantMarker = null;
+    let restaurantMarkers = [];
     let customerMarker = null;
+    let hasFittedBounds = false;
 
     let traveledPath = [];
     let traveledPathLine = null;
@@ -99,10 +100,6 @@ export default function () {
             icon: courierIcon,
         }).addTo(map).bindPopup('Courier');
 
-        restaurantMarker = L.marker([40.1792, 44.4991], {
-            icon: restaurantIcon,
-        }).addTo(map).bindPopup('Restaurant');
-
         customerMarker = L.marker([40.1792, 44.4991], {
             icon: customerIcon,
         }).addTo(map).bindPopup('Customer');
@@ -136,56 +133,93 @@ export default function () {
 
     function updateMap(data) {
         if (!map || !data.courier) return;
-
+    
         const courierLat = Number(data.courier.latitude);
         const courierLng = Number(data.courier.longitude);
-
+    
         if (!Number.isFinite(courierLat) || !Number.isFinite(courierLng)) {
             return;
         }
-
+    
         const courierPosition = [courierLat, courierLng];
-
+    
         courierMarker.setLatLng(courierPosition);
-
+    
         // Add courier's latest position to traveled path.
         const lastPosition = traveledPath[traveledPath.length - 1];
-
+    
         if (
             !lastPosition ||
             map.distance(lastPosition, courierPosition) > 2
         ) {
             traveledPath.push(courierPosition);
-
             traveledPathLine.setLatLngs(traveledPath);
         }
-
+    
         const bounds = [courierPosition];
-
-        const restaurantLat = Number(data.restaurant?.latitude);
-        const restaurantLng = Number(data.restaurant?.longitude);
-
-        if (Number.isFinite(restaurantLat) && Number.isFinite(restaurantLng)) {
-            const restaurantPosition = [restaurantLat, restaurantLng];
-
-            restaurantMarker.setLatLng(restaurantPosition);
-            bounds.push(restaurantPosition);
-        }
-
+    
+        // Display all restaurants.
+        const restaurants = data.restaurants || [];
+    
+        restaurants.forEach((restaurant) => {
+            const latitude = Number(restaurant.latitude);
+            const longitude = Number(restaurant.longitude);
+    
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+                return;
+            }
+    
+            const position = [latitude, longitude];
+    
+            let marker = restaurantMarkers.find(
+                (item) => item.id === restaurant.id
+            );
+    
+            if (!marker) {
+                marker = {
+                    id: restaurant.id,
+                    marker: L.marker(position, {
+                        icon: restaurantIcon,
+                    }).addTo(map),
+                };
+    
+                restaurantMarkers.push(marker);
+            }
+    
+            marker.marker.setLatLng(position);
+    
+            marker.marker.bindPopup(
+                restaurant.name || 'Restaurant'
+            );
+    
+            bounds.push(position);
+        });
+    
+        // Display customer.
         const customerLat = Number(data.customer?.latitude);
         const customerLng = Number(data.customer?.longitude);
-
+    
         if (Number.isFinite(customerLat) && Number.isFinite(customerLng)) {
             const customerPosition = [customerLat, customerLng];
-
+    
             customerMarker.setLatLng(customerPosition);
             bounds.push(customerPosition);
         }
-
-        map.panTo(courierPosition, {
-            animate: true,
-            duration: 0.5,
-        });
+    
+        if (!hasFittedBounds && bounds.length > 1) {
+            map.fitBounds(bounds, {
+                padding: [40, 40],
+                maxZoom: 15,
+                animate: true,
+            });
+        
+            hasFittedBounds = true;
+        } else {
+            map.panTo(courierPosition, {
+                animate: true,
+                duration: 0.5,
+            });
+        }
     }
 
     function startCountdown(seconds) {

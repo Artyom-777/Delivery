@@ -40,9 +40,6 @@ class OrderTrackingController extends Controller
         ));
     }
 
-
-
-
     public function location(
         Order $order,
         CourierMovementSimulator $simulator
@@ -135,8 +132,6 @@ class OrderTrackingController extends Controller
         ]);
     }
 
-
-
     public function confirmReceived(
         Order $order,
         CourierMovementSimulator $simulator
@@ -190,43 +185,90 @@ class OrderTrackingController extends Controller
                 ?->items()
                 ->delete();
 
-            $lastPosition = Cache::get(
-                "delivery:{$delivery->id}:simulated_location"
-            );
-
-            Cache::put(
-                "courier:{$delivery->courier_id}:latest_location",
-                [
-                    'courier_id' => $delivery->courier_id,
-                    'latitude' => $lastPosition['latitude'],
-                    'longitude' => $lastPosition['longitude'],
-                    'recorded_at' => now()->toDateTimeString(),
-                ],
-                now()->addMinutes(2)
-            );
-            
-            if ($lastPosition) {
-                CourierLocation::where('courier_id', $delivery->courier_id)
-                    ->latest('recorded_at')
-                    ->first()
-                    ?->update([
+                $lastPosition = Cache::get(
+                    "delivery:{$delivery->id}:simulated_location"
+                );
+                
+                if (
+                    $lastPosition &&
+                    isset($lastPosition['latitude'], $lastPosition['longitude'])
+                ) {
+                    // Preserve courier's latest location in Cache.
+                    $courierLocationData = [
+                        'courier_id' => $delivery->courier_id,
                         'latitude' => $lastPosition['latitude'],
                         'longitude' => $lastPosition['longitude'],
-                        'recorded_at' => now(),
-                    ]);
-            }
+                        'recorded_at' => now()->toDateTimeString(),
+                    ];
+                
+                    Cache::put(
+                        "courier:{$delivery->courier_id}:latest_location",
+                        $courierLocationData,
+                        now()->addMinutes(2)
+                    );
+                
+                    // Update courier's latest Database location.
+                    CourierLocation::where('courier_id', $delivery->courier_id)
+                        ->latest('recorded_at')
+                        ->first()
+                        ?->update([
+                            'latitude' => $lastPosition['latitude'],
+                            'longitude' => $lastPosition['longitude'],
+                            'recorded_at' => now(),
+                        ]);
+                }
     
             // Remove delivery-specific cache entries.
             Cache::forget("delivery:{$delivery->id}:route");
             Cache::forget("delivery:{$delivery->id}:simulation");
             Cache::forget("delivery:{$delivery->id}:simulated_location");
             Cache::forget("delivery:{$delivery->id}:multi_stop_plan");
+
+            // Remove empty directories from Laravel's file cache.
+            $this->removeEmptyCacheDirectories(
+                storage_path('framework/cache/data')
+            );
     
             return response()->json([
                 'success' => true,
                 'message' => 'Order completed successfully.',
             ]);
         });
+    }
+
+    private function removeEmptyCacheDirectories(string $directory): void
+    {
+        if (!is_dir($directory)) {
+            return;
+        }
+
+        $items = scandir($directory);
+
+        if ($items === false) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+
+            $path = $directory . DIRECTORY_SEPARATOR . $item;
+
+            if (is_dir($path) && !is_link($path)) {
+                $this->removeEmptyCacheDirectories($path);
+            }
+        }
+
+        // Remove this directory only if it is empty.
+        $remainingItems = scandir($directory);
+
+        if (
+            $remainingItems !== false &&
+            count($remainingItems) === 2
+        ) {
+            rmdir($directory);
+        }
     }
     
 }

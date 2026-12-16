@@ -12,6 +12,9 @@ use Carbon\Carbon;
 use Throwable;
 use App\Models\CourierDeliveryOffer;
 use App\Jobs\ExpireCourierOffer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Jobs\RefundOrderPayment;
 
 class CourierAssignmentService
 {
@@ -22,6 +25,7 @@ class CourierAssignmentService
 
     public function assignPendingDeliveries(): void
     {
+        Log::info('Courier assignment process started.');
         $deliveries = Delivery::query()
             ->whereNull('courier_id')
             ->where('status', 'pending')
@@ -29,9 +33,11 @@ class CourierAssignmentService
                 $query->where('status', 'paid');
             })
             ->orderBy('created_at')
-            ->limit(20)
             ->get();
-    
+            Log::info('Pending deliveries check result.', [
+                'count' => $deliveries->count(),
+                'delivery_ids' => $deliveries->pluck('id')->all(),
+            ]);
         foreach ($deliveries as $delivery) {
             $this->offerToNextCourier($delivery->id);
         }
@@ -146,17 +152,10 @@ public function offerToNextCourier(int $deliveryId): void
         'longitude' => (float) $restaurant->longitude,
     ])->all();
 
-    // Couriers who already received this delivery offer.
-    $previousCourierIds = CourierDeliveryOffer::where(
-        'delivery_id',
-        $deliveryId
-    )->pluck('courier_id')->all();
-
     $profiles = CourierProfile::query()
-        ->where('approval_status', 'approved')
-        ->where('is_available', true)
-        ->whereNotIn('user_id', $previousCourierIds)
-        ->get();
+    ->where('approval_status', 'approved')
+    ->where('is_available', true)
+    ->get();
 
     $candidates = [];
 
@@ -205,24 +204,101 @@ public function offerToNextCourier(int $deliveryId): void
         }
     }
 
-    // Select the courier with the shortest complete route.
-    usort($candidates, fn ($a, $b) =>
-        $a['distance'] <=> $b['distance']
-    );
+    // Keep only couriers within the allowed distance.
+    $candidates = array_values(array_filter(
+        $candidates,
+        fn ($candidate) =>
+            $candidate['distance'] >= 100 &&
+            $candidate['distance'] <= 15000
+    ));
+
+    // Get all first-round offers.
+    $roundOneOffers = CourierDeliveryOffer::where('delivery_id', $deliveryId)
+        ->where('round', 1)
+        ->get(['courier_id', 'status']);
+
+    $roundOneOfferedIds = $roundOneOffers
+        ->pluck('courier_id')
+        ->unique()
+        ->all();
+
+    // Only expired first-round offers can be repeated.
+    $roundOneExpiredIds = $roundOneOffers
+        ->where('status', 'expired')
+        ->pluck('courier_id')
+        ->unique()
+        ->all();
+
+    // Get couriers who already received a second-round offer.
+    $roundTwoOfferedIds = CourierDeliveryOffer::where('delivery_id', $deliveryId)
+        ->where('round', 2)
+        ->pluck('courier_id')
+        ->unique()
+        ->all();
+
+    // First, offer to couriers who have never received an offer.
+    $roundOneCandidates = array_values(array_filter(
+        $candidates,
+        fn ($candidate) =>
+            !in_array($candidate['user_id'], $roundOneOfferedIds)
+    ));
+
+    $offerRound = 1;
+
+    if (!empty($roundOneCandidates)) {
+        $candidates = $roundOneCandidates;
+    } else {
+        // Second round: only couriers whose first offer expired.
+        $candidates = array_values(array_filter(
+            $candidates,
+            fn ($candidate) =>
+                in_array($candidate['user_id'], $roundOneExpiredIds) &&
+                !in_array($candidate['user_id'], $roundTwoOfferedIds)
+        ));
+
+        $offerRound = 2;
+    }
+
+    foreach ($candidates as &$candidate) {
+        $distance = $candidate['distance'];
+
+        if ($distance <= 3000) {
+            $candidate['group'] = 1;
+        } elseif ($distance <= 8000) {
+            $candidate['group'] = 2;
+        } else {
+            $candidate['group'] = 3;
+        }
+    }
+    unset($candidate);
+
+    // Sort by group first, then by distance.
+    usort($candidates, function ($a, $b) {
+        return ($a['group'] <=> $b['group'])
+            ?: ($a['distance'] <=> $b['distance']);
+    });
 
     $nearestCourier = $candidates[0] ?? null;
 
     if (!$nearestCourier) {
-        Log::info('No available courier found.', [
-            'delivery_id' => $deliveryId,
-        ]);
 
+        Log::info('No eligible courier found for current round.', [
+            'delivery_id' => $deliveryId,
+            'round' => $offerRound,
+        ]);
+    
+        // Do not cancel if no first-round offers were ever sent.
+        if ($offerRound === 2) {
+            $this->failDeliveryAndRefund($deliveryId);
+        }
+    
         return;
     }
 
     $offer = DB::transaction(function () use (
         $deliveryId,
-        $nearestCourier
+        $nearestCourier,
+        $offerRound
     ) {
         $lockedDelivery = Delivery::whereKey($deliveryId)
             ->lockForUpdate()
@@ -249,6 +325,7 @@ public function offerToNextCourier(int $deliveryId): void
             'delivery_id' => $deliveryId,
             'courier_id' => $nearestCourier['user_id'],
             'status' => 'pending',
+            'round' => $offerRound,
             'expires_at' => now()->addSeconds(30),
         ]);
     });
@@ -266,5 +343,71 @@ public function offerToNextCourier(int $deliveryId): void
         'offer_id' => $offer->id,
     ]);
 }
+
+
+private function failDeliveryAndRefund(int $deliveryId): void
+{
+    $paymentId = DB::transaction(function () use ($deliveryId) {
+
+        $delivery = Delivery::whereKey($deliveryId)
+            ->lockForUpdate()
+            ->first();
+
+        if (
+            !$delivery ||
+            $delivery->courier_id !== null ||
+            $delivery->status !== 'pending'
+        ) {
+            return null;
+        }
+
+        // Do not fail while an offer is still pending.
+        $hasPendingOffer = CourierDeliveryOffer::where(
+            'delivery_id',
+            $deliveryId
+        )->where('status', 'pending')->exists();
+
+        if ($hasPendingOffer) {
+            return null;
+        }
+
+        $order = Order::whereKey($delivery->order_id)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$order || $order->status !== 'paid') {
+            return null;
+        }
+
+        $delivery->update([
+            'status' => 'failed',
+        ]);
+
+        $order->update([
+            'status' => 'cancelled',
+        ]);
+
+        $payment = Payment::where('order_id', $order->id)
+            ->where('provider', 'stripe')
+            ->whereIn('status', [
+                'succeeded',
+                'refund_pending',
+                'refund_failed',
+            ])
+            ->latest()
+            ->first();
+
+        return $payment?->id;
+    });
+
+    if ($paymentId) {
+        RefundOrderPayment::dispatch($paymentId);
+    } else {
+        Log::warning('Delivery failed, but no refundable payment was found.', [
+            'delivery_id' => $deliveryId,
+        ]);
+    }
+}
+
 
 }

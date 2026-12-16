@@ -21,6 +21,8 @@ export default function () {
 
     const locationUrl = trackingElement.dataset.locationUrl;
 
+    const cartUrl = trackingElement.dataset.cartUrl;
+
     const customerLat = Number(trackingElement.dataset.customerLatitude);
     const customerLng = Number(trackingElement.dataset.customerLongitude);
 
@@ -458,6 +460,27 @@ export default function () {
             }
 
             const data = await response.json();
+
+            // Stop tracking and redirect if delivery failed.
+            if (
+                data.status === 'cancelled' ||
+                data.delivery_status === 'failed'
+            ) {
+                stopped = true;
+
+                if (confirmButton) {
+                    confirmButton.style.display = 'none';
+                }
+
+                if (courierMessageElement) {
+                    courierMessageElement.textContent =
+                        'Առաքումը հնարավոր չեղավ իրականացնել։ Վճարի վերադարձը սկսվել է։';
+                }
+
+                window.location.replace(cartUrl);
+
+                return false;
+            }
 
             if (orderStatusElement) {
                 orderStatusElement.textContent =
