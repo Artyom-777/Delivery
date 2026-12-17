@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\Request;
+use App\Models\Payment;
 
 class OrderController extends Controller
 {
@@ -41,13 +42,9 @@ class OrderController extends Controller
         // Statistics.
         $pendingOrdersCount = Order::where('status', 'pending')->count();
 
-        $processingOrdersCount = Order::whereIn('status', [
-            'preparing',
-            'ready',
-            'assigned',
-        ])->count();
+        $processingOrdersCount = Payment::where('status', 'refunded')->count();
 
-        $completedOrdersCount = Order::where('status', 'delivered')->count();
+        $completedOrdersCount = Order::where('status', 'paid')->count();
 
         return view('admin.orders.index', compact(
             'orders',

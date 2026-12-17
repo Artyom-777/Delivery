@@ -45,10 +45,10 @@
 
         <div class="order-stat-card">
             <div class="stat-icon processing">
-                <i class="fa-solid fa-truck-fast"></i>
+                <i class="fa-solid fa-undo-alt"></i>
             </div>
             <div class="stat-info">
-                <span>Processing</span>
+                <span>Refunded</span>
                 <h3>{{ $processingOrdersCount ?? 0 }}</h3>
             </div>
         </div>
@@ -95,17 +95,11 @@
                 <option value="pending" @selected(request('status') === 'pending')>
                     Pending
                 </option>
-                <option value="preparing" @selected(request('status') === 'preparing')>
-                    Preparing
-                </option>
-                <option value="ready" @selected(request('status') === 'ready')>
-                    Ready
-                </option>
                 <option value="assigned" @selected(request('status') === 'assigned')>
                     Assigned
                 </option>
-                <option value="delivered" @selected(request('status') === 'delivered')>
-                    Delivered
+                <option value="paid" @selected(request('status') === 'paid')>
+                    Paid
                 </option>
                 <option value="cancelled" @selected(request('status') === 'cancelled')>
                     Cancelled

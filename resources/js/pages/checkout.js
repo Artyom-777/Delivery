@@ -123,7 +123,7 @@ export default function () {
                         checkoutButton.textContent = 'Pay now';
                 
                         return;
-                    }
+                    }   
                 
                     if (paymentIntent?.status === 'succeeded') {
                         checkoutButton.textContent = 'Payment successful!';
