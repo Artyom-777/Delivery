@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "211e416a72c322d225c48e9fbd0ea402",
+    "content-hash": "f1498515a0ba9662790c0f4e7bf5e9b4",
     "packages": [
         {
             "name": "brick/math",
@@ -512,6 +512,60 @@
             "time": "2026-11-22T16:52:20+00:00"
         },
         {
+            "name": "franksierra/osm-pbf",
+            "version": "1.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/franksierra/osm-pbf.git",
+                "reference": "1a1ad21ef47aa7f0091d3e88b4db445a1e71e6c1"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/franksierra/osm-pbf/zipball/1a1ad21ef47aa7f0091d3e88b4db445a1e71e6c1",
+                "reference": "1a1ad21ef47aa7f0091d3e88b4db445a1e71e6c1",
+                "shasum": ""
+            },
+            "require": {
+                "ext-zlib": "*",
+                "google/protobuf": "^4.33.6",
+                "mdurrant/php-binary-reader": "^1.0",
+                "php": ">=8.1"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^10.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "OsmPbf\\": "src/",
+                    "OsmProto\\": "src/OSMProto/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Frank Sierra",
+                    "email": "frank@sierrafayad.com"
+                }
+            ],
+            "description": "Works with Open Street Map .osm.pbf compressed files.",
+            "homepage": "https://github.com/franksierra/osm-pbf",
+            "keywords": [
+                "OpenStreetMap",
+                "open street map",
+                "osm",
+                "pbf"
+            ],
+            "support": {
+                "issues": "https://github.com/franksierra/osm-pbf/issues",
+                "source": "https://github.com/franksierra/osm-pbf"
+            },
+            "time": "2026-11-24T06:15:44+00:00"
+        },
+        {
             "name": "fruitcake/php-cors",
             "version": "v1.4.0",
             "source": {
@@ -581,6 +635,50 @@
                 }
             ],
             "time": "2025-12-03T09:33:47+00:00"
+        },
+        {
+            "name": "google/protobuf",
+            "version": "v4.33.6",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/protocolbuffers/protobuf-php.git",
+                "reference": "84b008c23915ed94536737eae46f41ba3bccfe67"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/protocolbuffers/protobuf-php/zipball/84b008c23915ed94536737eae46f41ba3bccfe67",
+                "reference": "84b008c23915ed94536737eae46f41ba3bccfe67",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.1.0"
+            },
+            "require-dev": {
+                "phpunit/phpunit": ">=10.5.62 <11.0.0"
+            },
+            "suggest": {
+                "ext-bcmath": "Need to support JSON deserialization"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Google\\Protobuf\\": "src/Google/Protobuf",
+                    "GPBMetadata\\Google\\Protobuf\\": "src/GPBMetadata/Google/Protobuf"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "description": "proto library for PHP",
+            "homepage": "https://developers.google.com/protocol-buffers/",
+            "keywords": [
+                "proto"
+            ],
+            "support": {
+                "source": "https://github.com/protocolbuffers/protobuf-php/tree/v4.33.6"
+            },
+            "time": "2026-03-18T17:32:05+00:00"
         },
         {
             "name": "graham-campbell/result-type",
@@ -2041,6 +2139,58 @@
                 }
             ],
             "time": "2026-11-28T14:18:10+00:00"
+        },
+        {
+            "name": "mdurrant/php-binary-reader",
+            "version": "1.0.9",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/mdurrant/php-binary-reader.git",
+                "reference": "9abf18d7b361d0ae1cd80fc6782e59b313586db6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/mdurrant/php-binary-reader/zipball/9abf18d7b361d0ae1cd80fc6782e59b313586db6",
+                "reference": "9abf18d7b361d0ae1cd80fc6782e59b313586db6",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=5.4"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "~4.0",
+                "squizlabs/php_codesniffer": "~1.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.0.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PhpBinaryReader\\": [
+                        "src/",
+                        "test/"
+                    ]
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Matt Durrant",
+                    "email": "mdurrant@gmail.com"
+                }
+            ],
+            "description": "Lightweight binary reader for PHP",
+            "support": {
+                "issues": "https://github.com/mdurrant/php-binary-reader/issues",
+                "source": "https://github.com/mdurrant/php-binary-reader/tree/master"
+            },
+            "time": "2016-12-08T01:24:19+00:00"
         },
         {
             "name": "monolog/monolog",

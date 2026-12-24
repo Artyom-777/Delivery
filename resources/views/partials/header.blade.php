@@ -24,11 +24,6 @@
 
     <div class="header-actions">
 
-        <button class="address-btn" type="button">
-            <span>➤</span>
-            Enter address
-        </button>
-
         @guest
 
             <a href="{{ route('login') }}" class="login-btn">

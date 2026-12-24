@@ -23,7 +23,6 @@ class HomeController extends Controller
             ->where('is_available', true)
             ->whereNotNull('discount_price')
             ->latest()
-            ->take(8)
             ->get();
     
         $allFoods = Food::with(['restaurant', 'category'])

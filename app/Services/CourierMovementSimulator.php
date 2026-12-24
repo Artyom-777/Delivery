@@ -46,48 +46,11 @@ class CourierMovementSimulator
         return $route;
     }
 
-    // Existing single-route simulation.
-    public function start(
-        int $deliveryId,
-        array $coordinates,
-        int $durationSeconds = 60
-    ): void {
-        if ($durationSeconds < 1) {
-            throw new InvalidArgumentException(
-                'Simulation duration must be at least one second.'
-            );
-        }
-
-        $route = $this->normalizeCoordinates($coordinates);
-
-        Cache::put(
-            $this->routeKey($deliveryId),
-            [
-                'coordinates' => $route,
-                'started_at' => now()->timestamp,
-                'duration_seconds' => $durationSeconds,
-            ],
-            now()->addHours(2)
-        );
-
-        Cache::put(
-            $this->locationKey($deliveryId),
-            [
-                'latitude' => $route[0]['latitude'],
-                'longitude' => $route[0]['longitude'],
-                'arrived' => false,
-                'stage' => 'moving',
-                'progress' => 0,
-            ],
-            now()->addHours(2)
-        );
-    }
-
     // Complete journey: Courier -> Restaurant -> Customer.
     public function startMultiStopJourney(
         int $deliveryId,
         array $legs,
-        int $legDurationSeconds = 15
+        int $legDurationSeconds = 50
     ): void {
         if (empty($legs)) {
             throw new InvalidArgumentException('Journey legs are empty.');
@@ -359,7 +322,7 @@ class CourierMovementSimulator
     }
 
     public function advanceToNextLeg(int $deliveryId): array
-    {
+    {               
         $simulation = Cache::get($this->routeKey($deliveryId));
 
         if (!$simulation || ($simulation['type'] ?? null) !== 'multi_stop') {
@@ -420,58 +383,57 @@ class CourierMovementSimulator
         return $result;
     }
 
-
     private function interpolatePosition(
         array $coordinates,
         float $progress
     ): array {
         $segments = [];
         $totalDistance = 0;
-
+    
+        // Calculate distances between consecutive route coordinates.
         for ($i = 0; $i < count($coordinates) - 1; $i++) {
             $distance = $this->distance(
                 $coordinates[$i],
                 $coordinates[$i + 1]
             );
-
+    
             $segments[] = $distance;
             $totalDistance += $distance;
         }
-
+    
         if ($totalDistance <= 0) {
             return $coordinates[0];
         }
-
+    
+        // Determine the courier's target position along the route.
+        $progress = max(0, min(1, $progress));
+    
         $targetDistance = $totalDistance * $progress;
         $traversedDistance = 0;
-
+    
         foreach ($segments as $index => $segmentDistance) {
+    
             if (
-                $traversedDistance + $segmentDistance >=
-                $targetDistance
+                $traversedDistance + $segmentDistance >= $targetDistance
             ) {
-                $segmentProgress = $segmentDistance > 0
-                    ? ($targetDistance - $traversedDistance)
-                        / $segmentDistance
-                    : 0;
-
                 $start = $coordinates[$index];
                 $end = $coordinates[$index + 1];
-
-                return [
-                    'latitude' => $start['latitude']
-                        + ($end['latitude'] - $start['latitude'])
-                        * $segmentProgress,
-
-                    'longitude' => $start['longitude']
-                        + ($end['longitude'] - $start['longitude'])
-                        * $segmentProgress,
-                ];
+    
+                // Calculate distance from the target position
+                // to the beginning and end of this segment.
+                $distanceFromStart = $targetDistance - $traversedDistance;
+    
+                $distanceToEnd = $segmentDistance - $distanceFromStart;
+    
+                // Return the nearest existing road coordinate.
+                return $distanceFromStart <= $distanceToEnd
+                    ? $start
+                    : $end;
             }
-
+    
             $traversedDistance += $segmentDistance;
         }
-
+    
         return $coordinates[count($coordinates) - 1];
     }
 

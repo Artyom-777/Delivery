@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class DeliveryDistanceService
 {
+    public function __construct(
+        private LocalRoutingService $localRoutingService
+    ) {}
+
     public function getDistanceInMeters(
         float $originLatitude,
         float $originLongitude,
@@ -14,46 +17,36 @@ class DeliveryDistanceService
         float $destinationLongitude
     ): float {
 
-        $coordinates = implode(';', [
-            "{$originLongitude},{$originLatitude}",
-            "{$destinationLongitude},{$destinationLatitude}",
-        ]);
-
-        $response = Http::timeout(10)->get(
-            "https://router.project-osrm.org/route/v1/driving/{$coordinates}",
-            [
-                'overview' => 'false',
-            ]
+        $route = $this->localRoutingService->getDrivingRoute(
+            $originLatitude,
+            $originLongitude,
+            $destinationLatitude,
+            $destinationLongitude
         );
 
-        if (!$response->successful()) {
-            throw new RuntimeException('OSRM service is unavailable.');
-        }
-
-        $data = $response->json();
-
         if (
-            ($data['code'] ?? null) !== 'Ok' ||
-            empty($data['routes'][0]['distance'])
+            !$route ||
+            !isset($route['distance_meters']) ||
+            !is_finite((float) $route['distance_meters'])
         ) {
-            throw new RuntimeException('Unable to calculate delivery distance.');
+            throw new RuntimeException(
+                'Unable to calculate delivery distance using local routing.'
+            );
         }
 
-        return (float) $data['routes'][0]['distance'];
+        return (float) $route['distance_meters'];
     }
-
 
     public function calculateDeliveryFee(float $distanceInMeters): int
     {
         if (!is_finite($distanceInMeters) || $distanceInMeters < 0) {
             throw new RuntimeException('Invalid delivery distance.');
         }
-    
+
         $distanceInKm = $distanceInMeters / 1000;
-    
+
         $billableKilometers = (int) round($distanceInKm);
-    
+
         return $billableKilometers * 200;
     }
-
 }

@@ -25,7 +25,7 @@ class ExpireCourierOffer implements ShouldQueue
                 ->lockForUpdate()
                 ->first();
 
-            if (
+            if (    
                 !$offer ||
                 $offer->status !== 'pending' ||
                 $offer->expires_at->isFuture()

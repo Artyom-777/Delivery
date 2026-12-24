@@ -26,20 +26,13 @@ export default function () {
     const customerLat = Number(trackingElement.dataset.customerLatitude);
     const customerLng = Number(trackingElement.dataset.customerLongitude);
 
-    const restaurantLat = Number(trackingElement.dataset.restaurantLatitude);
-    const restaurantLng = Number(trackingElement.dataset.restaurantLongitude);
+    const restaurants = JSON.parse(trackingElement.dataset.restaurants || '[]');
 
     const hasCustomerLocation =
         trackingElement.dataset.customerLatitude !== '' &&
         trackingElement.dataset.customerLongitude !== '' &&
         Number.isFinite(customerLat) &&
         Number.isFinite(customerLng);
-
-    const hasRestaurantLocation =
-        trackingElement.dataset.restaurantLatitude !== '' &&
-        trackingElement.dataset.restaurantLongitude !== '' &&
-        Number.isFinite(restaurantLat) &&
-        Number.isFinite(restaurantLng);
 
     // Initialize map.
     const map = L.map(mapElement).setView([40.1792, 44.4991], 13);
@@ -48,6 +41,7 @@ export default function () {
         attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map);
 
+    const mapBounds = [];
     let courierMarker = null;
     let routeLine = null;
     let traveledLine = null;
@@ -83,15 +77,18 @@ export default function () {
     const confirmButton = document.getElementById('confirm-order-btn');
     const completedMessage = document.getElementById('order-completed-message');
 
-    // Customer marker.
+    // Customer marker. 
     if (hasCustomerLocation) {
-        L.marker([customerLat, customerLng])
+        const customerPosition = [customerLat, customerLng];
+
+        L.marker(customerPosition)
             .addTo(map)
             .bindPopup('Customer location');
+
+        mapBounds.push(customerPosition);
     }
 
-    // Restaurant marker.
-    if (hasRestaurantLocation) {
+        // Restaurant icon.
         const restaurantIcon = L.divIcon({
             className: 'restaurant-marker',
             html: `
@@ -104,10 +101,40 @@ export default function () {
             popupAnchor: [0, -42]
         });
 
-        L.marker([restaurantLat, restaurantLng], {
-            icon: restaurantIcon,
-        }).addTo(map);
-    }
+        // Restaurant markers.
+        restaurants.forEach((restaurant) => {
+            const latitude = Number(restaurant.latitude);
+            const longitude = Number(restaurant.longitude);
+
+            if (
+                !Number.isFinite(latitude) ||
+                !Number.isFinite(longitude) ||
+                latitude < -90 ||
+                latitude > 90 ||
+                longitude < -180 ||
+                longitude > 180
+            ) {
+                return;
+            }
+        
+            const position = [latitude, longitude];
+
+            L.marker(position, {
+                icon: restaurantIcon
+            })
+                .addTo(map)
+                .bindPopup(restaurant.name);
+        
+            mapBounds.push(position);
+        });
+
+        // Show all available locations on the map.
+        if (mapBounds.length > 0) {
+            map.fitBounds(mapBounds, {
+                padding: [30, 30],
+                maxZoom: 15
+            });
+        }
 
     function formatStatus(status) {
         if (!status) return 'Unknown';
@@ -168,7 +195,6 @@ export default function () {
         const remainingRatio = 1 - percentage / 100;
     
         const totalDistance = Number(route.distance_km);
-        const totalDuration = Number(route.duration_minutes);
     
         if (remainingDistanceElement && Number.isFinite(totalDistance)) {
             const remainingDistance = Math.max(
@@ -180,38 +206,12 @@ export default function () {
                 `${remainingDistance.toFixed(2)} km`;
         }
     
-        if (remainingTimeElement && Number.isFinite(totalDuration)) {
-            let remainingMinutes = totalDuration * remainingRatio;
-    
-            if (stage === 'waiting_at_restaurant') {
-                remainingMinutes += 5 / 60;
-            }
-    
-            if (stage === 'arrived') {
-                remainingMinutes = 0;
-            }
-    
-            remainingTimeElement.textContent =
-                remainingMinutes < 1
-                    ? `${Math.ceil(remainingMinutes * 60)} sec`
-                    : `${Math.ceil(remainingMinutes)} min`;
-        }
-    
-        if (deliveryStatusDescription) {
-            const descriptions = {
-                to_restaurant: 'Courier is heading to the restaurant.',
-                waiting_at_restaurant: 'Courier is picking up your order.',
-                to_customer: 'Courier is delivering your order.',
-                arrived: 'Courier has arrived at your location.',
-                real_gps: 'Live courier location.',
-            };
-    
-            deliveryStatusDescription.textContent =
-                descriptions[stage] || 'Waiting for delivery updates.';
+        if (remainingTimeElement) {
+            remainingTimeElement.textContent = '—';
         }
     }
 
-    // Draw OSRM road route.
+// Draw locally generated road route.
     function drawRoute(route) {
         if (
             routeLoaded ||
@@ -632,7 +632,7 @@ export default function () {
         const shouldContinue = await updateTracking();
 
         if (shouldContinue && !stopped) {
-            trackingTimer = setTimeout(startTracking, 1000);
+            trackingTimer = setTimeout(startTracking, 500);
         }
     }
 

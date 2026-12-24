@@ -7,7 +7,7 @@ use RuntimeException;
 class MultiStopRouteService
 {
     public function __construct(
-        private RouteService $routeService
+        private LocalRoutingService $localRoutingService
     ) {}
 
     /**
@@ -39,9 +39,7 @@ class MultiStopRouteService
         $combinedCoordinates = [];
 
         $totalDistance = 0;
-        $totalDuration = 0;
         $billableDistance = 0;
-        $billableDuration = 0;
 
         $firstStop = true;
 
@@ -75,7 +73,7 @@ class MultiStopRouteService
             $nearestRoute = null;
 
             foreach ($remaining as $restaurant) {
-                $route = $this->routeService->getDrivingRoute(
+                $route = $this->localRoutingService->getDrivingRoute(
                     $current['latitude'],
                     $current['longitude'],
                     (float) $restaurant['latitude'],
@@ -109,15 +107,11 @@ class MultiStopRouteService
             ];
 
             $totalDistance += $nearestRoute['distance_meters'];
-            $totalDuration += $nearestRoute['duration_seconds'];
 
             // Courier -> first restaurant is not billable.
             if (!$firstStop) {
                 $billableDistance +=
                     $nearestRoute['distance_meters'];
-
-                $billableDuration +=
-                    $nearestRoute['duration_seconds'];
             }
 
             if (empty($combinedCoordinates)) {
@@ -141,7 +135,7 @@ class MultiStopRouteService
         }
 
         // Final leg: last restaurant -> customer.
-        $customerRoute = $this->routeService->getDrivingRoute(
+        $customerRoute = $this->localRoutingService->getDrivingRoute(
             $current['latitude'],
             $current['longitude'],
             (float) $customer['latitude'],
@@ -154,10 +148,8 @@ class MultiStopRouteService
         ];
 
         $totalDistance += $customerRoute['distance_meters'];
-        $totalDuration += $customerRoute['duration_seconds'];
 
         $billableDistance += $customerRoute['distance_meters'];
-        $billableDuration += $customerRoute['duration_seconds'];
 
         if (empty($combinedCoordinates)) {
             $combinedCoordinates = $customerRoute['coordinates'];
@@ -175,11 +167,8 @@ class MultiStopRouteService
             'coordinates' => $combinedCoordinates,
 
             'total_distance_meters' => $totalDistance,
-            'total_duration_seconds' => $totalDuration,
 
             'billable_distance_meters' => $billableDistance,
-            'billable_duration_seconds' => $billableDuration,
         ];
     }
-    
 }

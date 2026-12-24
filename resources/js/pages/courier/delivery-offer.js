@@ -175,7 +175,7 @@ export default function () {
 
             setTimeout(() => {
                 window.location.reload();
-            }, 1000);
+            }, 500);
 
         } catch (error) {
             console.error('Offer response error:', error);

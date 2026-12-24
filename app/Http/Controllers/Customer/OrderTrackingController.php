@@ -23,6 +23,18 @@ class OrderTrackingController extends Controller
             'delivery.courier',
         ]);
 
+        $restaurants = $order->items
+            ->pluck('food.restaurant')
+            ->filter()
+            ->unique('id')
+            ->values()
+            ->map(fn ($restaurant) => [
+                'id' => $restaurant->id,
+                'name' => $restaurant->name,
+                'latitude' => (float) $restaurant->latitude,
+                'longitude' => (float) $restaurant->longitude,
+            ]);
+
         $courierLocation = null;
 
         if ($order->delivery?->courier_id) {
@@ -36,7 +48,8 @@ class OrderTrackingController extends Controller
 
         return view('customer.order-tracking', compact(
             'order',
-            'courierLocation'
+            'courierLocation',
+            'restaurants',
         ));
     }
 
@@ -85,8 +98,6 @@ class OrderTrackingController extends Controller
                     'coordinates' => $route['coordinates'],
                     'distance_meters' => $route['distance_meters'],
                     'distance_km' => $route['distance_km'],
-                    'duration_seconds' => $route['duration_seconds'],
-                    'duration_minutes' => $route['duration_minutes'],
                 ],
             ]);
         }

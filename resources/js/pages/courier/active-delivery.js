@@ -53,6 +53,9 @@ export default function () {
     let traveledPath = [];
     let traveledPathLine = null;
 
+    let courierAnimationFrame = null;
+    let hasInitialCourierPosition = false;
+
     // Initialize Leaflet map.
     if (mapElement) {
         map = L.map(mapElement).setView([40.1792, 44.4991], 13);
@@ -131,6 +134,89 @@ export default function () {
         }
     }
 
+    function animateCourierMarker(targetPosition) {
+        // Առաջին կոորդինատը տեղադրում ենք անմիջապես։
+        if (!hasInitialCourierPosition) {
+            courierMarker.setLatLng(targetPosition);
+            hasInitialCourierPosition = true;
+    
+            traveledPath.push([...targetPosition]);
+            traveledPathLine.setLatLngs(traveledPath);
+    
+            return;
+        }
+    
+        // Դադարեցնում ենք նախորդ անիմացիան, եթե դեռ աշխատում է։
+        if (courierAnimationFrame !== null) {
+            cancelAnimationFrame(courierAnimationFrame);
+        }
+    
+        const startPosition = courierMarker.getLatLng();
+    
+        const startLat = startPosition.lat;
+        const startLng = startPosition.lng;
+    
+        const targetLat = targetPosition[0];
+        const targetLng = targetPosition[1];
+    
+        const duration = 450;
+        const startTime = performance.now();
+    
+        function animate(currentTime) {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+    
+            // Smooth ease-in-out interpolation.
+            const easedProgress =
+                progress < 0.5
+                    ? 2 * progress * progress
+                    : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    
+            const currentLat =
+                startLat + (targetLat - startLat) * easedProgress;
+    
+            const currentLng =
+                startLng + (targetLng - startLng) * easedProgress;
+    
+            const currentPosition = [currentLat, currentLng];
+    
+            courierMarker.setLatLng(currentPosition);
+    
+            // Կապույտ գիծը թարմացնում ենք կուրիերի ընթացիկ դիրքով։
+            const lastPosition = traveledPath[traveledPath.length - 1];
+    
+            if (
+                !lastPosition ||
+                map.distance(lastPosition, currentPosition) > 2
+            ) {
+                traveledPath.push(currentPosition);
+                traveledPathLine.setLatLngs(traveledPath);
+            }
+    
+            if (progress < 1) {
+                courierAnimationFrame = requestAnimationFrame(animate);
+            } else {
+                courierMarker.setLatLng(targetPosition);
+    
+                const lastPosition =
+                    traveledPath[traveledPath.length - 1];
+    
+                if (
+                    !lastPosition ||
+                    map.distance(lastPosition, targetPosition) > 2
+                ) {
+                    traveledPath.push([...targetPosition]);
+                }
+    
+                traveledPathLine.setLatLngs(traveledPath);
+    
+                courierAnimationFrame = null;
+            }
+        }
+    
+        courierAnimationFrame = requestAnimationFrame(animate);
+    }
+
     function updateMap(data) {
         if (!map || !data.courier) return;
     
@@ -143,18 +229,7 @@ export default function () {
     
         const courierPosition = [courierLat, courierLng];
     
-        courierMarker.setLatLng(courierPosition);
-    
-        // Add courier's latest position to traveled path.
-        const lastPosition = traveledPath[traveledPath.length - 1];
-    
-        if (
-            !lastPosition ||
-            map.distance(lastPosition, courierPosition) > 2
-        ) {
-            traveledPath.push(courierPosition);
-            traveledPathLine.setLatLngs(traveledPath);
-        }
+        animateCourierMarker(courierPosition);
     
         const bounds = [courierPosition];
     
@@ -367,20 +442,31 @@ export default function () {
         }
     });
 
-    refreshProgress();
+    let pollingTimeout = null;
 
-    const pollingInterval = setInterval(() => {
-        if (!polling) {
-            clearInterval(pollingInterval);
-            return;
+    async function pollProgress() {
+        if (!polling) return;
+
+        await refreshProgress();
+
+        if (polling) {
+            pollingTimeout = setTimeout(pollProgress, 100);
         }
+    }
 
-        refreshProgress();
-    }, 1000);
+    pollProgress();
 
     window.addEventListener('pagehide', () => {
         polling = false;
-        clearInterval(pollingInterval);
-        clearInterval(countdownInterval);
+    
+        if (pollingTimeout !== null) {
+            clearTimeout(pollingTimeout);
+            pollingTimeout = null;
+        }
+    
+        if (countdownInterval !== null) {   
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+        }
     });
 }

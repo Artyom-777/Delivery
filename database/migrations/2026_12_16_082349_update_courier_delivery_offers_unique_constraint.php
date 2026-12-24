@@ -8,22 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // First create a separate index for the foreign key.
-        Schema::table('courier_delivery_offers', function (Blueprint $table) {
-            $table->index(
-                'delivery_id',
-                'courier_delivery_offers_delivery_id_index'
-            );
-        });
-    
-        // Now the old unique index can be removed.
-        Schema::table('courier_delivery_offers', function (Blueprint $table) {
-            $table->dropUnique(
-                'courier_delivery_offers_delivery_id_courier_id_unique'
-            );
-        });
-    
-        // Allow the same courier once in each round.
         Schema::table('courier_delivery_offers', function (Blueprint $table) {
             $table->unique(
                 ['delivery_id', 'courier_id', 'round'],
@@ -38,8 +22,6 @@ return new class extends Migration
             $table->dropUnique(
                 'courier_delivery_offers_delivery_courier_round_unique'
             );
-    
-            $table->unique(['delivery_id', 'courier_id']);
         });
     }
 };

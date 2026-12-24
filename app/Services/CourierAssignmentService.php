@@ -43,27 +43,8 @@ class CourierAssignmentService
         }
     }
 
-
     private function getFreshLocation(int $courierId): ?array
     {
-        $locationKey = "courier:{$courierId}:latest_location";
-    
-        // First, try Cache.
-        $location = Cache::get($locationKey);
-    
-        if (
-            is_array($location) &&
-            isset(
-                $location['latitude'],
-                $location['longitude']
-            )
-        ) {
-            return [
-                'latitude' => (float) $location['latitude'],
-                'longitude' => (float) $location['longitude'],
-            ];
-        }
-    
         // If Cache has no location, get the latest one from Database.
         $location = CourierLocation::query()
             ->where('courier_id', $courierId)
@@ -81,7 +62,6 @@ class CourierAssignmentService
     }
     
 
-   
 public function offerToNextCourier(int $deliveryId): void
 {
     $delivery = Delivery::with([
@@ -344,7 +324,6 @@ public function offerToNextCourier(int $deliveryId): void
     ]);
 }
 
-
 private function failDeliveryAndRefund(int $deliveryId): void
 {
     $paymentId = DB::transaction(function () use ($deliveryId) {
@@ -408,6 +387,4 @@ private function failDeliveryAndRefund(int $deliveryId): void
         ]);
     }
 }
-
-
 }

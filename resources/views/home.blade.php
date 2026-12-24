@@ -159,7 +159,7 @@
 
             <div class="restaurants-grid" id="foods-grid">
 
-                @forelse($allFoods as $food)
+                @forelse($specialFoods as $food)
                     <article
                         class="restaurant-card food-card"
                         data-category="{{ $food->category_id }}"

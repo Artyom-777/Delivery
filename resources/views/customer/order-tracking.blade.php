@@ -19,8 +19,10 @@
     data-cart-url="{{ route('cart.index') }}"
     data-customer-latitude="{{ $order->address?->latitude ?? '' }}"
     data-customer-longitude="{{ $order->address?->longitude ?? '' }}"
-    data-restaurant-latitude="{{ $restaurant?->latitude ?? '' }}"
-    data-restaurant-longitude="{{ $restaurant?->longitude ?? '' }}"
+    data-restaurants="{{ json_encode(
+        $restaurants,
+        JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP
+    ) }}"
     data-order-status="{{ $order->status }}"
     data-delivery-status="{{ $delivery?->status ?? 'pending' }}"
 >

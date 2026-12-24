@@ -39,65 +39,63 @@ class CheckoutController extends Controller
             'addresses'
         ));
     }
-
-
     
-public function calculateDeliveryFee(
-    Request $request,
-    MultiStopRouteService $multiStopRouteService,
-    DeliveryDistanceService $distanceService
-) {
-    $validated = $request->validate([
-        'latitude' => ['required', 'numeric', 'between:-90,90'],
-        'longitude' => ['required', 'numeric', 'between:-180,180'],
-    ]);
+    public function calculateDeliveryFee(
+        Request $request,
+        MultiStopRouteService $multiStopRouteService,
+        DeliveryDistanceService $distanceService
+    ) {
+        $validated = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+        ]);
 
-    $cart = Cart::with('items.food.restaurant')
-        ->where('user_id', auth()->id())
-        ->first();
+        $cart = Cart::with('items.food.restaurant')
+            ->where('user_id', auth()->id())
+            ->first();
 
-    if (!$cart || $cart->items->isEmpty()) {
-        return response()->json([
-            'message' => 'Your cart is empty.',
-        ], 422);
-    }
-
-    $foods = $cart->items->map(fn ($item) => $item->food);
-
-    if ($foods->contains(null)) {
-        return response()->json([
-            'message' => 'Some products are unavailable.',
-        ], 422);
-    }
-
-    if ($foods->contains(fn ($food) => !$food->is_available)) {
-        return response()->json([
-            'message' => 'Some products are unavailable.',
-        ], 422);
-    }
-
-    $restaurants = $foods
-        ->map(fn ($food) => $food->restaurant)
-        ->filter()
-        ->unique('id')
-        ->values();
-
-    if ($restaurants->isEmpty()) {
-        return response()->json([
-            'message' => 'Restaurants not found.',
-        ], 422);
-    }
-
-    foreach ($restaurants as $restaurant) {
-        if (
-            !$restaurant->is_active ||
-            $restaurant->latitude === null ||
-            $restaurant->longitude === null
-        ) {
+        if (!$cart || $cart->items->isEmpty()) {
             return response()->json([
-                'message' => 'A restaurant is inactive or its coordinates are missing.',
+                'message' => 'Your cart is empty.',
             ], 422);
         }
+
+        $foods = $cart->items->map(fn ($item) => $item->food);
+
+        if ($foods->contains(null)) {
+            return response()->json([
+                'message' => 'Some products are unavailable.',
+            ], 422);
+        }
+
+        if ($foods->contains(fn ($food) => !$food->is_available)) {
+            return response()->json([
+                'message' => 'Some products are unavailable.',
+            ], 422);
+        }
+
+        $restaurants = $foods
+            ->map(fn ($food) => $food->restaurant)
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        if ($restaurants->isEmpty()) {
+            return response()->json([
+                'message' => 'Restaurants not found.',
+            ], 422);
+        }
+
+        foreach ($restaurants as $restaurant) {
+            if (
+                !$restaurant->is_active ||
+                $restaurant->latitude === null ||
+                $restaurant->longitude === null
+            ) {
+                return response()->json([
+                    'message' => 'A restaurant is inactive or its coordinates are missing.',
+                ], 422);
+            }
     }
 
     // Checkout-ի սկզբնական ռեստորանը՝ Cart-ի առաջին ուտեստի ռեստորանը։
@@ -144,6 +142,4 @@ public function calculateDeliveryFee(
         'restaurants' => $routePlan['stops'],
     ]);
 }
-
-
 }

@@ -34,11 +34,6 @@ return new class extends Migration
         
             $table->timestamps();
         
-            $table->unique(
-                ['delivery_id', 'courier_id', 'round'],
-                'courier_delivery_offers_delivery_courier_round_unique'
-            );
-        
             $table->index(['status', 'expires_at']);
         });
     }

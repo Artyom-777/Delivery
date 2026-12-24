@@ -179,5 +179,4 @@ public function store(
             "Order #{$order->id} was created successfully. Delivery fee: {$deliveryFee} AMD."
         );
 }
-
 }
